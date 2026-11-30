@@ -96,7 +96,7 @@ func clientCallback(w http.ResponseWriter, r *http.Request,
 	}
 	// redirection path
 	path, err = url.QueryUnescape(values[1])
-	if err != nil || len(path) == 0 {
+	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
@@ -110,6 +110,11 @@ func clientCallback(w http.ResponseWriter, r *http.Request,
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		return
+	}
+	// Si pas de query &redirect=
+	if path == "" {
+		// Va dans les ressources statique du proxy
+		path = tools.Cfg.Proxy.ResourcesPath
 	}
 	// Redirige vers la page initiale
 	http.Redirect(w, r, path, http.StatusFound)

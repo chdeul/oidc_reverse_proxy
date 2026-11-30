@@ -34,8 +34,8 @@ backends:
   - { path: "/mantis/api/soap/",  url: "http://localhost:8099/notbind/" }
   - { path: "/mantis/",           url: "http://localhost:8080/mantis/" }
   - { path: "/openproject/",      url: "http://localhost:8080/openproject/" }
-  - { path: "/client/",           url: "http://localhost:8008/client/" }
-  - { path: "/oidc/",             url: "http://localhost:8008/oidc/" }
+  - { path: "/client/",           url: "http://localhost:8088/client/" }
+  - { path: "/oidc/",             url: "http://localhost:8088/oidc/" }
   - { path: "/nexus/",            url: "http://localhost:8081/nexus/" }
   - { path: "/v2/mydocker/",      url: "http://localhost:8092/v2/mydocker/" }
   - { path: "/v2/",               url: "http://localhost:8091/v2/" }
