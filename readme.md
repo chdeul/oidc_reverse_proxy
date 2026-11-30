@@ -133,9 +133,9 @@ backends:
   - path : "/v2/"
     url : "http://localhost:8091/v2/"
   - path : "/mantis/"
-    url : "http://localhost:8086/mantis/"
+    url : "http://localhost:8080/mantis/"
   - path : "/openproject/"
-    url : "http://localhost:8080/openproject/"
+    url : "http://localhost:8086/openproject/"
   - path : "/client/"
     url : "http://localhost:8008/client/"
   - path : "/oidc/"
@@ -285,4 +285,4 @@ function jsexec()
 jsexec()
 ```
 
-> __Important__: this .js file is accessed and executed into proxy server, __not__ in client navigator! There is no special problem of security. Simply, the user running the proxy process and linux access rigths of the file must be well adjust, as all other proxy configuration and resources files.
+> __Important__: this .js file is accessed and executed into proxy server, __not__ in client navigator! There is no special problem of security. Simply, the user running the proxy process and linux access rigths of the file must be well adjusted, as all other proxy configuration and resources files.

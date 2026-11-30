@@ -14,9 +14,10 @@ import (
 // Requirements for tests
 // - Launch proxy  https://localhost:8443
 // - with config in sources ( proxy.xml, certif, js,  resources )
-// - launch mantis tools http://localhost:8086/mantis
+// - launch mantis tools http://localhost:8080/mantis
 // - with user administrator, password chdeul
 // - do not launch  oidc provider  https://localhost:8443/oidc
+// - launch openldap  ldap://localhost:389
 
 // All tests
 func TestMain(m *testing.M) {
@@ -63,7 +64,7 @@ func TestResources(t *testing.T) {
 
 func TestProxy(t *testing.T) {
 	call(t, "https://localhost:8443/mantis/images/mantis_logo.png", http.StatusOK)
-	call(t, "http://localhost:8086/mantis/images/mantis_logo.png", http.StatusOK)
+	call(t, "http://localhost:8080/images/mantis_logo.png", http.StatusOK)
 	call(t, "https://localhost:8443/mant/images/mantis_logo.png", http.StatusNotFound)
 	call(t, "https://localhost:8443/mantisse/images/mantis_logo.png", http.StatusNotFound)
 	call(t, "https://localhost:8443/MAntis/", http.StatusNotFound)
@@ -73,7 +74,7 @@ func TestProxy(t *testing.T) {
 }
 
 func TestSsoAuth(t *testing.T) {
-	call(t, "https://localhost:8443/mantis/index.php", http.StatusNotFound)
+	call(t, "https://localhost:8443/mantis/index.php", http.StatusForbidden)
 	// todo if oidc provider running and configured    http.StatusOK
 }
 

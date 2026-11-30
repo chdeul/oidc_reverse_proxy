@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/tls"
 	"fmt"
-	"main/auth"
 	"main/rproxy"
 	"main/tools"
 	"net/http"
@@ -22,13 +21,6 @@ func main() {
 	//time.LoadLocation("Europe/Paris")
 	tools.LoadProxyConfig(".")
 
-	// Gére l'authentification ( /frontal/login, logout, callback ) : option
-	if tools.Cfg.Openidc.Active {
-		err := auth.OpClient()
-		if err != nil {
-			fmt.Println("Erreur d'initialisation OIDC client", err)
-		}
-	}
 	// Liveness readiness ( /healthz )
 	tools.InitChecks()
 

@@ -10,9 +10,15 @@ USER myproxy
 
 WORKDIR /app
 COPY proxy.bin /app/proxy.bin
-COPY custom /app/custom
+
+COPY custom    /app/custom
 COPY resources /app/resources
 COPY proxy.yml /app/proxy.yml
+
+# Possible volumes
+# xxxxx:/app/proxy.yml \
+# yyyyy:/app/custom \
+# zzzzz:/app/resources \
 
 # Possible ENV variables
 # USED_URL         client url to access front proxy
@@ -29,7 +35,7 @@ COPY proxy.yml /app/proxy.yml
 # OIDC_UID_FIELD
 # OIDC_ROOT_CA
 
-RUN chmod +x /app/proxy.bin
+# RUN chmod u+x /app/proxy.bin
 
 EXPOSE 443
 ENTRYPOINT ["/app/proxy.bin"]

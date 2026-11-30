@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/zitadel/oidc/v3/pkg/client/rp"
@@ -19,7 +20,9 @@ import (
 // Pour cookie handler zitadel ?! random key
 var key = []byte("ad46abc90ef1783bcz6f6h2d4def1879")
 
+// Oidc client part
 var client rp.RelyingParty
+var once sync.Once
 
 // Options handler oidc frontal
 var urlOptions = []rp.URLParamOpt{
@@ -27,9 +30,27 @@ var urlOptions = []rp.URLParamOpt{
 	rp.WithResponseModeURLParam(oidc.ResponseMode(oidc.ResponseModeQuery)),
 }
 
-// Start login procedure
-func clientLogin(w http.ResponseWriter, r *http.Request) {
+// Gére l'authentification ( /frontal/login, logout, callback )
+func initAuth() {
+	if tools.Cfg.Openidc.Active { // optional
+		err := opClient()
+		if err != nil {
+			fmt.Println("Erreur d'initialisation OIDC client", err)
+		}
+	}
+}
 
+// Start login procedure
+func ClientLogin(w http.ResponseWriter, r *http.Request) {
+
+	// Gére l'authentification ( /frontal/login, logout, callback ) : option
+	once.Do(initAuth)
+
+	// Auth configurée ?
+	if client == nil {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
 	// Avec query path referer
 	p := r.URL.Query().Get("redirect")
 	theState := func() string {
@@ -37,6 +58,10 @@ func clientLogin(w http.ResponseWriter, r *http.Request) {
 		alea := rand.Intn(65535*65535/7) * 7
 		// plus path initial de redirection final
 		return strconv.Itoa(alea) + "~" + p
+	}
+	// Trace debug
+	if tools.Cfg.Proxy.Trace {
+		fmt.Println("Oidc frontal Login for access to: " + p)
 	}
 	// passe Client oidc qui va rediriger vers Server oidc
 	ah := rp.AuthURLHandler(theState, client, urlOptions...)
@@ -48,6 +73,9 @@ func clientCallback(w http.ResponseWriter, r *http.Request,
 	tokens *oidc.Tokens[*oidc.IDTokenClaims],
 	state string, rp rp.RelyingParty, info *oidc.UserInfo) {
 
+	if tools.Cfg.Proxy.Trace {
+		fmt.Println("Oidc frontal oidc callback")
+	}
 	// state : jeton antcsrf , Url initiale demandée
 	path := "/" // default redirection
 	values := strings.SplitN(state, "~", 2)
@@ -85,12 +113,16 @@ func clientCallback(w http.ResponseWriter, r *http.Request,
 // logout from oidc server
 func clientLogout(w http.ResponseWriter, r *http.Request) {
 
+	if tools.Cfg.Proxy.Trace {
+		fmt.Println("Oidc frontal logout")
+	}
+
 	// le jeton sera supprimé côté client (stateless app)
 	JwtRemoveAndTransmit(w)
 	w.WriteHeader(http.StatusOK)
 }
 
-func OpClient() error {
+func opClient() error {
 
 	// Option oidc client
 	cookieHandler := httphelper.NewCookieHandler(key, key, httphelper.WithUnsecure())
@@ -121,7 +153,7 @@ func OpClient() error {
 	}
 
 	// Register  /frontal/login  (declenche le login sso)
-	http.Handle(tools.Cfg.Openidc.LoginPath, http.HandlerFunc(clientLogin))
+	http.Handle(tools.Cfg.Openidc.LoginPath, http.HandlerFunc(ClientLogin))
 
 	// register the frontchannel_logout_uri   /frontal/logout  (sur logout sso)
 	if tools.Cfg.Openidc.FrontLogout != "" {

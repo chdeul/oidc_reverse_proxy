@@ -190,9 +190,16 @@ func serveProxy(w http.ResponseWriter, r *http.Request) {
 		// Si SSO configuré
 		if tools.Cfg.Openidc.Active {
 
-			// Redirigine en interne vers SSO
-			redir := "?redirect=" + r.URL.EscapedPath()
-			http.Redirect(w, r, tools.Cfg.Openidc.LoginPath+redir, http.StatusFound)
+			// Redirigine en externe vers /frontal/login  -> browser -> ici ClientLogin -> browser -> vers SSO
+			//redir := "?redirect=" + r.URL.EscapedPath()
+			//http.Redirect(w, r, tools.Cfg.Proxy.UsedUrl + tools.Cfg.Openidc.LoginPath + redir, http.StatusFound)
+
+			// Appel direct en interne ClientLogin -> browser -> vers SSO
+			q := r.URL.Query()
+			q.Add("redirect", r.URL.EscapedPath())
+			r.URL.RawQuery = q.Encode()
+			r.URL.Path = tools.Cfg.Openidc.LoginPath
+			auth.ClientLogin(w, r)
 
 		} else {
 			// Non autorisé

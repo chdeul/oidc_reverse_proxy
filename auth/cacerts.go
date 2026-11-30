@@ -15,6 +15,9 @@ import (
 
 func LoadTrustedCertFiles(ctx context.Context) context.Context {
 
+	if tools.Cfg.Openidc.RootCA == "" {
+		return ctx
+	}
 	// Load root https certificate to trust
 	caCert, err := os.ReadFile(tools.Cfg.Openidc.RootCA)
 	if err != nil {
