@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"fmt"
+	"main/auth"
 	"main/rproxy"
 	"main/tools"
 	"net/http"
@@ -29,6 +30,10 @@ func main() {
 	if path != "" {
 		fs := http.FileServer(http.Dir("./resources/"))
 		http.Handle(path, http.StripPrefix(path, fs))
+	}
+	// Register  /frontal/login  (declenche le login sso) : option
+	if tools.Cfg.Openidc.Active {
+		auth.InitAuth()
 	}
 
 	// Proxy gère toutes les requetes ( sauf /frontal /healthz /resources )

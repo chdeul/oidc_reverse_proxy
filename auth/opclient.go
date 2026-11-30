@@ -30,6 +30,11 @@ var urlOptions = []rp.URLParamOpt{
 	rp.WithResponseModeURLParam(oidc.ResponseMode(oidc.ResponseModeQuery)),
 }
 
+// Register  /frontal/login  (declenche le login sso)
+func InitAuth() {
+	http.Handle(tools.Cfg.Openidc.LoginPath, http.HandlerFunc(ClientLogin))
+}
+
 // Gére l'authentification ( /frontal/login, logout, callback )
 func initAuth() {
 	if tools.Cfg.Openidc.Active { // optional
@@ -151,9 +156,6 @@ func opClient() error {
 		fmt.Println("Erreur client OIDC", err)
 		return nil
 	}
-
-	// Register  /frontal/login  (declenche le login sso)
-	http.Handle(tools.Cfg.Openidc.LoginPath, http.HandlerFunc(ClientLogin))
 
 	// register the frontchannel_logout_uri   /frontal/logout  (sur logout sso)
 	if tools.Cfg.Openidc.FrontLogout != "" {
