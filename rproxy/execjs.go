@@ -165,7 +165,7 @@ func registerTools(vm *goja.Runtime) {
 				ct = "application/json"
 				buf.ReadFrom(strings.NewReader(body))
 				// TODO  xxx=bbb&yyy=aaa   ( form-data )
-				ct = "application/x-www-form-urlencoded"
+				// ct = "application/x-www-form-urlencoded"
 			} else {
 				// No body
 				ct = "text/html; charset=utf-8"
