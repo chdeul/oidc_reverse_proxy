@@ -126,37 +126,22 @@ openidc:
 
 # Proxifications
 backends:
-  - path : "/nexus/"
-    url : "http://localhost:8081/nexus/"
-  - path : "/v2/mydocker/"
-    url : "http://localhost:8092/v2/mydocker/"
-  - path : "/v2/"
-    url : "http://localhost:8091/v2/"
-  - path : "/mantis/"
-    url : "http://localhost:8080/mantis/"
-  - path : "/openproject/"
-    url : "http://localhost:8086/openproject/"
-  - path : "/client/"
-    url : "http://localhost:8008/client/"
-  - path : "/oidc/"
-    url : "http://localhost:8008/oidc/"
-  #- host : "*.local.loc"
-  #  path : "/example/"
-  #  url : "http://back.loc:8080/example/"
+  - { path : "/nexus/",          url : "http://localhost:8081/nexus/" }
+  - { path : "/v2/mydocker/",    url : "http://localhost:8092/v2/mydocker/" }
+  - { path : "/v2/",             url : "http://localhost:8091/v2/" }
+  - { path : "/mantis/",         url : "http://localhost:8080/mantis/" }
+  - { path : "/openproject/",    url : "http://localhost:8086/openproject/" }
+  - { path : "/client/",         url : "http://localhost:8008/client/" }
+  - { path : "/oidc/",           url : "http://localhost:8008/oidc/" }
+  #- { host : "*.local.loc",  path : "/example/",  url : "http://back.loc:8080/example/" }
 
 # Filtering, Automation
 locations:
-  - path : "/nexus/registry/"
-    auth : false
-  - path : "/nexus/service/rest/"
-    auth : false 
-  - path : "/nexus/"
-    auth : true
-  - path : "/openproject/assets/logo_openproject_white_big-2c...a1.png"
-    phfile : "./resources/mylogo.png"
-  - path : "/openproject/login"
-    auth: true
-    execjs : "./custom/op_autologin.js"
+  - { path : "/nexus/registry/",        auth : false }
+  - { path : "/nexus/service/rest/",    auth : false  }
+  - { path : "/nexus/",                 auth : true }
+  - { path : "/openproject/assets/logo_openproject_white_big-2c...a1.png",    phfile : "./resources/mylogo.png" }
+  - { path : "/openproject/login",      auth: true,      execjs : "./custom/op_autologin.js" }
 
   #- path : "/example"
   #  auth : true
@@ -165,7 +150,7 @@ locations:
   #  content : "SGVsbG8sIFdvcmxkIQ=="  # Hello, world ! en base64
   #  phfile : "./resources/logo.png" 
   #  execjs : "./custom/auth.js"
-  #  note, the 3 last parameters are exclusive each others
+  ##  note, the 3 last parameters are exclusive each others
 ```
 
 # Env Variables
