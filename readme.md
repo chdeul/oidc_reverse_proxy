@@ -236,7 +236,7 @@ locations:
 File __op_autologin.js__ :
 ```
 const password = "xxxxxxxxxx"  // The all users password in openproject, known only by admin
-                               // the true user password is in oidc provider annuary 
+                               // the true user password is in oidc provider user's directory 
 
 function jsexec()
 {
