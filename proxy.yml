@@ -12,6 +12,7 @@ proxy:
   agecookie: session  # or age in seconds 43200=12h
   userheader : X-Forwarded-User
   resourcespath : "/resources/"
+  rootca: "./custom/rootCA.pem"
   trace : true
 
 # Auth Openid connect

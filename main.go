@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/tls"
 	"fmt"
 	"main/auth"
 	"main/rproxy"
@@ -41,7 +40,7 @@ func main() {
 
 	// Serveur proxy HTTP
 	svr := &http.Server{
-		TLSConfig:    &tls.Config{MinVersion: tls.VersionTLS12},
+		TLSConfig:    auth.ConfigTrustedCertFiles(),
 		Addr:         tools.Cfg.Proxy.ListenIp + ":" + tools.Cfg.Proxy.Port,
 		Handler:      http.DefaultServeMux,
 		ReadTimeout:  10 * time.Second,

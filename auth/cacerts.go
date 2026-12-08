@@ -13,26 +13,33 @@ import (
 	"golang.org/x/oauth2"
 )
 
-func LoadTrustedCertFiles(ctx context.Context) context.Context {
-
-	if tools.Cfg.Openidc.RootCA == "" {
-		return ctx
-	}
-	// Load root https certificate to trust
-	caCert, err := os.ReadFile(tools.Cfg.Openidc.RootCA)
-	if err != nil {
-		fmt.Println("Fichier certificat https non chargé :", err)
-	}
+func ConfigTrustedCertFiles() *tls.Config {
 
 	// Create certificates store
 	caCertPool := x509.NewCertPool()
-	caCertPool.AppendCertsFromPEM(caCert)
+	if tools.Cfg.Proxy.RootCA != "" {
+
+		// Load root https certificate to trust
+		caCert, err := os.ReadFile(tools.Cfg.Proxy.RootCA)
+		if err != nil {
+			fmt.Println("Fichier certificat https non chargé :", err)
+		} else {
+			caCertPool.AppendCertsFromPEM(caCert)
+		}
+	}
+	// Config http client with this store
+	return &tls.Config{
+		MinVersion: tls.VersionTLS12,
+		RootCAs:    caCertPool,
+		/* InsecureSkipVerify: true, */
+	}
+}
+
+func LoadTrustedCertFiles(ctx context.Context) context.Context {
 
 	// Config http client with this store
 	customTransport := &http.Transport{
-		TLSClientConfig: &tls.Config{
-			RootCAs: caCertPool, /* InsecureSkipVerify: true, */
-		},
+		TLSClientConfig: ConfigTrustedCertFiles(),
 	}
 	httphelper.DefaultHTTPClient.Transport = customTransport
 	customClient := &http.Client{Transport: customTransport}

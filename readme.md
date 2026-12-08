@@ -108,6 +108,7 @@ proxy:
   agecookie: session  # or age in seconds 43200=12h
   userheader : X-Forwarded-User
   resourcespath : "/resources/"
+  rootca: ./custom/rootCA.pem
   trace : false
 
 # Auth Openid connect
@@ -122,7 +123,6 @@ openidc:
   scope: [ "openid", "profile", "email", "role" ]  
   authmethod: query   # or fragment or form_post 
   uidfield: sub       # or preferred_username
-  rootca: ./custom/rootCA.pem
 
 # Proxifications
 backends:
@@ -163,13 +163,13 @@ These environment variables may be set to overwrite the corresponding config-fil
 -	CERT_FILE   &nbsp; &nbsp; &nbsp;   server https proxy certificate
 - AGE_COOKIE  &nbsp; &nbsp; &nbsp;  session or age in seconds (43200=12h)
 - USER_HEADER   &nbsp; &nbsp; &nbsp;  name of http Header of logged username
+-	ROOT_CA     &nbsp; &nbsp; &nbsp;  trusted root certificates file
 
 -	OIDC_ISSUER   &nbsp; &nbsp; &nbsp;   oidc provider configuration
 -	OIDC_IDENT
 -	OIDC_SECRET
 -	OIDC_AUTH_METHOD
 -	OIDC_UID_FIELD
--	OIDC_ROOT_CA
 
 # Customisation
 

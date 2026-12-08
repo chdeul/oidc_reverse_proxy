@@ -20,6 +20,7 @@ type Config struct {
 		AgeCookie     string
 		UserHeader    string
 		ResourcesPath string
+		RootCA        string
 		Trace         bool
 	}
 	Openidc struct {
@@ -34,7 +35,6 @@ type Config struct {
 		Scope       []string
 		AuthMethod  string
 		UidField    string
-		RootCA      string
 	}
 	Backends []struct {
 		Host string
@@ -109,6 +109,10 @@ func loadEnvironment() {
 	if v != "" {
 		Cfg.Proxy.UserHeader = v
 	}
+	v = os.Getenv("ROOT_CA")
+	if v != "" {
+		Cfg.Proxy.RootCA = v
+	}
 	v = os.Getenv("OIDC_ISSUER")
 	if v != "" {
 		Cfg.Openidc.Issuer = v
@@ -128,9 +132,5 @@ func loadEnvironment() {
 	v = os.Getenv("OIDC_UID_FIELD")
 	if v != "" {
 		Cfg.Openidc.UidField = v
-	}
-	v = os.Getenv("OIDC_ROOT_CA")
-	if v != "" {
-		Cfg.Openidc.RootCA = v
 	}
 }
