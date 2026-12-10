@@ -8,7 +8,7 @@ This __Go__ application main feature is to be $\color{red}{\large{simple\ to\ co
 * Transmit the user identifier to the tool in the request header
 * Let other paths through without handling authentication (for APIs)
 * Filter some “paths” based on incoming IP addresses
-* Restrict some paths to blank list of users
+* Restrict some paths to white list of users
 * Handle the HTTPS protocol and certificate at the front end
 * Customize or patch css, js, image, html requests
 * Serve itself some web static ressources
