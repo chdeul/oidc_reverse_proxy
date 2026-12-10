@@ -27,7 +27,6 @@ openidc:
   scope: [ "openid", "profile", "email", "role" ]  
   authmethod: query   # or fragment or form_post 
   uidfield: sub       # or preferred_username
-  rootca: "./custom/rootCA.pem"
 
 # Proxified tools
 backends:
