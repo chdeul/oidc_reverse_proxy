@@ -9,6 +9,9 @@
 *.dll
 *.so
 *.dylib
+*.odg
+*.odt
+__debug_bin*
 
 # Folders
 _obj
