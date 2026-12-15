@@ -7,7 +7,6 @@ import (
 	"main/tools"
 	"maps"
 	"net/http"
-	"net/http/httputil"
 	"net/url"
 	"slices"
 	"strconv"
@@ -215,8 +214,8 @@ func registerTools(vm *goja.Runtime) {
 					return nil // Traite la redirection
 				}}
 
-			by, _ := httputil.DumpRequestOut(req, true)
-			fmt.Print(string(by))
+			//by, _ := httputil.DumpRequestOut(req, true)
+			//fmt.Print(string(by))
 
 			resp, err := client.Do(req)
 			if err != nil {
@@ -225,8 +224,8 @@ func registerTools(vm *goja.Runtime) {
 				return ""
 			}
 
-			by, _ = httputil.DumpResponse(resp, false)
-			fmt.Print(string(by))
+			//by, _ = httputil.DumpResponse(resp, false)
+			//fmt.Print(string(by))
 
 			// Recup des données ( json, xml, text ...)
 			defer resp.Body.Close()
