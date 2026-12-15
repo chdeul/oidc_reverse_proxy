@@ -5,24 +5,36 @@ import (
 	"fmt"
 	"io"
 	"main/tools"
+	"maps"
 	"net/http"
+	"net/http/httputil"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/dop251/goja"
 	"github.com/go-ldap/ldap/v3"
 )
 
+type ReturnJs struct {
+	Data   []byte
+	Code   int
+	Setc   []string
+	Cookie string
+}
+
 // Execute javascript with an integrated js-runtime
-func executeJs(javascript []byte, r *http.Request) (data []byte, code int) {
+func executeJs(javascript []byte, r *http.Request) (ret *ReturnJs) {
 
 	// Tracer les erreurs fatales
 	defer func() {
 		if r := recover(); r != nil {
 			fmt.Println("Panic execjs récupérée :", r)
-			code = http.StatusInternalServerError
-			data = nil
+			ret.Code = http.StatusInternalServerError
+			ret.Data = nil
+			ret.Setc = nil
 		}
 	}()
 
@@ -57,6 +69,7 @@ func executeJs(javascript []byte, r *http.Request) (data []byte, code int) {
 	// Autres données potentiellement interessantes
 	vm.Set("Authorization", r.Header.Get("Authorization"))
 	vm.Set("Cookie", r.Header.Get("Cookie"))
+	vm.Set("Set_Cookies", "")
 	vm.Set("Remote_IP", getSourceIP(r))
 	vm.Set("Method", r.Method)
 	vm.Set("Content_Type", r.Header.Get("Content-Type"))
@@ -79,48 +92,50 @@ func executeJs(javascript []byte, r *http.Request) (data []byte, code int) {
 	// Functions usable into js
 	registerTools(vm)
 
-	// Execute JS using that variables, result map
+	// ******************************************************/
+	// **** Execute JS using that variables, result map  ****/
 	result, err := vm.RunString(string(javascript))
 	if err != nil {
 		fmt.Println("Erreur d'exécution js : ", err)
-		return nil, http.StatusInternalServerError
+		return &ReturnJs{Code: http.StatusInternalServerError}
 	}
 	// Resultat du js : map de patchs requete ou données
-	sdata := ""
-	code = 0
 	ty := result.ExportType().String()
 	if strings.HasPrefix(ty, "map") {
 		var values map[string]string
 		err = vm.ExportTo(result, &values)
 		if err != nil {
 			fmt.Println("Erreur de retour js : ", err)
-			return nil, http.StatusInternalServerError
+			return &ReturnJs{Code: http.StatusInternalServerError}
 		}
-		// Data ou Patchs de la requete
-		sdata, code = rewriteRequest(r, values)
+		// Data ou Patchs de la requete ou resulat
+		ret = rewriteRequest(r, values)
+
 	} else if ty == "string" {
-		sdata = result.String()
+		ret = &ReturnJs{Code: 200, Data: []byte(result.String())}
+
 	} else if strings.HasPrefix(ty, "int") {
-		code = int(result.ToInteger())
+		ret = &ReturnJs{Code: int(result.ToInteger())}
+	} else {
+		ret = &ReturnJs{Code: http.StatusInternalServerError}
 	}
-	if sdata == "" {
-		// Requete Patchée et traitement normal
-		return nil, code
-	}
-	// Data directement retournées par le js
-	data = []byte(sdata)
-	return data, code
+	// Add set cookies survenus
+	ret.Setc = mergeCookies(vm, ret.Setc)
+	ret.Cookie = vm.Get("Cookie").String()
+	return ret
 }
 
 // Selon resultat js : Modifie la requete initiale éventuellement
-func rewriteRequest(r *http.Request, values map[string]string) (string, int) {
+func rewriteRequest(r *http.Request, values map[string]string) *ReturnJs {
 
 	var data string
 	var code int = 0
+	var setc []string
 	for param, val := range values {
 
 		// Patchs possibles de requete
 		switch param {
+
 		case "Method":
 			r.Method = val
 		case "Host":
@@ -130,17 +145,21 @@ func rewriteRequest(r *http.Request, values map[string]string) (string, int) {
 		case "Body":
 			r.Body = io.NopCloser(strings.NewReader(val))
 			r.ContentLength = int64(len(val))
-		// juste des données éventuelle
+
+		// Retour direct des données éventuelle
 		case "Code":
 			code, _ = strconv.Atoi(val)
 		case "Data":
 			data = val
-		// Header divers
+		case "Set-Cookies":
+			setc = strings.Split(val, ", ")
+
+		// Header divers, Cookie, ...
 		default:
 			r.Header.Set(param, val)
 		}
 	}
-	return data, code // ou rien
+	return &ReturnJs{Code: code, Data: []byte(data), Setc: setc}
 }
 
 func registerTools(vm *goja.Runtime) {
@@ -154,7 +173,7 @@ func registerTools(vm *goja.Runtime) {
 	vm.Set("httpCall",
 
 		// Http func callable from js
-		func(method, url, token, body, cookie string) string {
+		func(method, url, token, body string) string {
 
 			var ct string
 			var buf bytes.Buffer
@@ -163,9 +182,11 @@ func registerTools(vm *goja.Runtime) {
 			if body != "" {
 				// json body
 				ct = "application/json"
+				if strings.HasPrefix(body, "form-data&") {
+					ct = "application/x-www-form-urlencoded"
+					body = body[10:]
+				}
 				buf.ReadFrom(strings.NewReader(body))
-				// TODO  xxx=bbb&yyy=aaa   ( form-data )
-				// ct = "application/x-www-form-urlencoded"
 			} else {
 				// No body
 				ct = "text/html; charset=utf-8"
@@ -176,6 +197,10 @@ func registerTools(vm *goja.Runtime) {
 			if err != nil {
 				return "Request from js error : " + err.Error()
 			}
+
+			//req.Header.Set("Origin", "")
+			//req.Header.Set("Referer", "")
+			cookie := vm.Get("Cookie").String()
 			req.Header.Set("Content-Type", ct)
 			req.Header.Set("X-Internal-Call", "true")
 			req.Header.Set("Cookie", cookie)
@@ -187,22 +212,28 @@ func registerTools(vm *goja.Runtime) {
 				CheckRedirect: func(req *http.Request, via []*http.Request) error {
 					// Evite le rebouclage sur redirection dans execjs
 					req.Header.Set("X-Internal-Call", "true")
-					//return http.ErrUseLastResponse  // Ne Traite pas la redirection
 					return nil // Traite la redirection
 				}}
+
+			by, _ := httputil.DumpRequestOut(req, true)
+			fmt.Print(string(by))
+
 			resp, err := client.Do(req)
 			if err != nil {
 				fmt.Println("REST request error :", err)
 				vm.Set("Resp_Status", http.StatusInternalServerError)
 				return ""
 			}
+
+			by, _ = httputil.DumpResponse(resp, false)
+			fmt.Print(string(by))
+
 			// Recup des données ( json, xml, text ...)
 			defer resp.Body.Close()
 			data, _ := io.ReadAll(resp.Body)
 
 			// Passer en retour au js
-			lc := resp.Header.Get("Set-Cookie")
-			vm.Set("Set_cookie", lc)
+			mergeCookies(vm, resp.Header.Values("Set-Cookie"))
 			vm.Set("Status", resp.StatusCode)
 
 			// Renvoie les données au js
@@ -269,4 +300,61 @@ func registerTools(vm *goja.Runtime) {
 			}
 			return result.String()
 		})
+}
+
+func mergeCookies(vm *goja.Runtime, newset []string) []string {
+
+	// Precedents sets
+	oldset := []string{}
+	liste := vm.Get("Set_Cookies").String()
+	if liste != "" {
+		oldset = strings.Split(liste, ", ")
+	}
+	cookies := []string{}
+	liste = vm.Get("Cookie").String()
+	if liste != "" {
+		cookies = strings.Split(liste, "; ")
+	}
+	// 1. Parser la chaîne Cookie existante -> map[nom] -> valeur
+	mcook := make(map[string]string)
+	for _, cook := range cookies {
+		if k, _, ok := strings.Cut(cook, "="); ok {
+			mcook[k] = cook
+		}
+	}
+	now := time.Now()
+
+	// 2. Appliquer chaque Set-Cookie : k=v; .....
+	for _, sc := range newset {
+		c, err := http.ParseSetCookie(sc)
+		if err != nil {
+			fmt.Printf("error parse set-cookie %s\n", sc)
+			continue
+		}
+		// Cookie supprimé ?
+		deleted := c.MaxAge < 0 || (!c.Expires.IsZero() && c.Expires.Before(now))
+		if deleted {
+			delete(mcook, c.Name)
+		} else {
+			// Remplace ou ajoute
+			mcook[c.Name] = c.Name + "=" + c.Value
+		}
+		// Set Cookie remplacé ou ajouté
+		for i, os := range oldset {
+			// Deja ?
+			if strings.HasPrefix(os, c.Name+"=") {
+				// Supprime
+				oldset = append(oldset[:i], oldset[i+1:]...)
+			}
+		}
+		// Ajoute le set cookie
+		oldset = append(oldset, sc)
+	}
+
+	// 3. Reconstruire la chaîne Cookie
+	vm.Set("Cookie", strings.Join(slices.Collect(maps.Values(mcook)), "; "))
+
+	// 4 Fusionner les set cookies
+	vm.Set("Set_Cookies", strings.Join(oldset, ", "))
+	return oldset
 }

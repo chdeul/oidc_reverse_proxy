@@ -14,7 +14,7 @@ import (
 // Requirements for tests
 // - Launch proxy  https://localhost:8443
 // - with config in sources ( proxy.xml, certif, js,  resources )
-// - launch mantis tools http://localhost:8080/mantis
+// - launch mantis tools http://localhost:8080/
 // - with user administrator, password chdeul
 // - do not launch  oidc provider  https://localhost:8443/oidc
 // - launch openldap  ldap://localhost:389
@@ -43,12 +43,11 @@ func call(t *testing.T, url string, code int) {
 	}
 	if resp.ContentLength > 0 {
 		var buf []byte
-		nb, e3 := resp.Body.Read(buf)
-
+		_, e3 := resp.Body.Read(buf)
 		if e3 != nil {
 			t.Error("Error Response read ", e3)
 		}
-		t.Log("Body of nb bytes", nb)
+		////t.Log("Body of nb bytes", nb)
 	}
 }
 
@@ -62,6 +61,7 @@ func TestResources(t *testing.T) {
 	call(t, "https://localhost:8443/resources/unknown.css", http.StatusNotFound)
 }
 
+// Require mantis is running
 func TestProxy(t *testing.T) {
 	call(t, "https://localhost:8443/mantis/images/mantis_logo.png", http.StatusOK)
 	call(t, "http://localhost:8080/images/mantis_logo.png", http.StatusOK)
@@ -79,7 +79,7 @@ func TestSsoAuth(t *testing.T) {
 }
 
 func TestIpFilter(t *testing.T) {
-	call(t, "https://localhost:8443/mantis/login_password_page.php", http.StatusForbidden)
+	call(t, "https://localhost:8443/mantis/signup_page.php", http.StatusForbidden)
 	call(t, "https://localhost:8443/mantis/images/favicon.ico", http.StatusOK)
 }
 
@@ -91,7 +91,7 @@ func TestPhfile(t *testing.T) {
 
 func TestExecJs(t *testing.T) {
 	call(t, "https://localhost:8443/mantis/dummy/in_out.html", http.StatusOK)
-	call(t, "https://localhost:8443/mantis/dummy/rest_call.html", http.StatusOK)
+	call(t, "https://localhost:8443//mantis/api/rest/users/888", http.StatusNotFound)
 	call(t, "https://localhost:8443/mantis/dummy/ldap_call.html", http.StatusOK)
 	call(t, "https://localhost:8443/mantis/login_page.php", http.StatusOK)
 	call(t, "https://localhost:8443/mantis/dummy/error.html", http.StatusInternalServerError)
@@ -161,7 +161,7 @@ func TestCharge(t *testing.T) {
 	elapsed := time.Since(start)
 
 	// Statistiques
-	fmt.Printf("\n=== Résultats ===\n")
+	fmt.Printf("\n=== Charge: Résultats ===\n")
 	fmt.Printf("URL            : %s\n", url)
 	fmt.Printf("Concurrence    : %d goroutines\n", concurrency)
 	fmt.Printf("Requêtes       : %d\n", requests)

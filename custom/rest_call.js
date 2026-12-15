@@ -2,7 +2,7 @@
  //
  // data = httpCall( method, url, token, body, cookie ) 
  //
- // set at return the variables  Set_Cookie,  Status  into  javascript
+ // set at return the variables  Set_Cookies,  Status  into  javascript
  //
  // Content-Type will be json if data starts by { or [ 
  //        else will be formdata  on  POST
@@ -12,13 +12,24 @@
  //
 
 function execjs()
-{   
-   // Use frontend url, not backend url , because strict controls of openproject !
-   let json = httpCall("GET", Frontend_URL, "VARUcfBRltaH14PmwdVZ_AMd-87TLQqz", "", Cookie) 
+{  
+   ////println( "httpCall : GET " , Frontend_URL )
+ 
+   // Use frontend url, or backend url , all in values ( see in_out.js ) 
+   const json = httpCall("GET", Frontend_URL, "VARUcfBRltaH14PmwdVZ_AMd-87TLQqz", "") 
 
-   return { Data: json, Code : Status }
+   // Recupération from httpCall
+   const code = Status          // int : http response status
+   ////println( "The Status : " , code )
+   ////println( "The body length : " , json.length )
+
+   // ajout d'un cookie (plusieurs : separateur ", ")
+   cookie = "MyCook=value; Path=/mantis; Max-Age=0; HttpOnly; Secure;"  
+   
+   return { Data: json, Code : code, Set_Cookies : cookie }
    // ou return json : données seules   
    // ou return code entier du status, sans données 
+   // ou Objet avec  Data, Code, Setc
 }
 
 // Return to go

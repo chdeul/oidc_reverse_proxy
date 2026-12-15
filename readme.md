@@ -244,7 +244,7 @@ function jsexec()
    if ( Remote_User !== "admin" && Method == "GET" && Backend_URL.endsWith("/login") ) {
 
         // Use frontend url to get login page, not backend url , because strict controls of openproject !
-        const page = httpCall(Method, Frontend_URL, "", "", Cookie) 
+        const page = httpCall(Method, Frontend_URL, "", "") 
 
         // Find into login page the hidden request id  ( csrf security )
         const pos = page.indexOf('<input type="hidden" name="authenticity_token" value="');

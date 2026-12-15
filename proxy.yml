@@ -32,7 +32,7 @@ openidc:
 backends:
   # for tests
   - { path: "/mantis/api/soap/",  url: "http://localhost:8099/notbind/" }
-  - { path: "/mantis/",           url: "http://localhost:8080/mantis/" }
+  - { path: "/mantis/",           url: "http://localhost:8080/" }
   - { path: "/openproject/",      url: "http://localhost:8080/openproject/" }
   - { path: "/client/",           url: "http://localhost:8088/client/" }
   - { path: "/oidc/",             url: "http://localhost:8088/oidc/" }
@@ -47,16 +47,16 @@ locations:
   - { path : "/nexus/service/rest/",    auth : false }
   - { path : "/nexus/",                 auth : true }
   # for tests
-  - { path : "/mantis/login_password_page.php",   iplist : "10.57.0.0/8 | 10.57.1.45"  }
+  - { path : "/mantis/signup_page.php",           iplist : "10.57.0.0/8 | 10.57.1.45"  }
   - { path : "/mantis/images/favicon.ico",        iplist : "10.57.0.0/8 | 10.57.1.45 | ::1/128 | 127.0.0.1/32" } 
   - { path : "/mantis/index.php",    auth : true, users : "administrator | other" }
   - { path : "/mantis/mantis_offline.php",        phfile : "./resources/toolsbox.jpeg" }
   - { path : "/mantis/dummy/in_out.html",         execjs : "./custom/in_out.js" }
-  - { path : "/mantis/dummy/rest_call.html",      execjs : "./custom/rest_call.js" }
+  - { path : "/mantis/api/rest/users/888",        execjs : "./custom/rest_call.js" }
   - { path : "/mantis/dummy/ldap_call.html",      execjs : "./custom/ldap_call.js" }
   - { path : "/mantis/dummy/error.html",          execjs : "./custom/error.js" }
   - { path : "/mantis/login_page.php",            execjs : "./custom/autologin.js" }
-  - { path : "/mantis/logout_page.php",           content : !!binary RGlzY29ubmVjdGVkIQ==  } # Disconnected! en base64
+  # - { path : "/mantis/logout_page.php",           content : !!binary RGlzY29ubmVjdGVkIQ==  } # Disconnected! en base64
   #- path : "/example"
   #  auth : true
   #  users : "admin,other"

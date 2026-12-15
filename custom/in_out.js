@@ -27,14 +27,16 @@ function execjs()
         incoming += "Body: " + Body + "<br>"
         incoming += "</p></body></html>"
 
-        println( "log trace ", Frontend_URL )
+        // Usefull to debug only!
+        //// println( "log trace ", Frontend_URL )
         
-        // retourne des datas directement
-        return ({ "Data" : incoming, "Code" : 200 })
+        // retourne des datas directement     note: Set-Cookies : for multiple, use separator ", " -->  cookie1, cookie2 
+        return ({ Data : incoming, Code : 200 , Set_Cookies : "MyCook=deleted; Path=/; Max-Age=0; HttpOnly; Secure;" })
     }
     else
     {
         // Sinon transmet la Requete proxifiee et son résultat
+        // Rewrite request possible with Object fields to override : Method  Host  Url  Body  Any-Header
         return ({ })        
     }
 }

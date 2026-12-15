@@ -103,15 +103,9 @@ func Init() {
 					req.Out.URL.Path = path.Join(ube.Path, suf)
 					req.Out.URL.RawPath = req.Out.URL.EscapedPath()
 				}
-				// Ajout les X-forwarded
+				// Ajoute les X-forwarded
 				req.SetXForwarded()
-
-				// Ajout Header User Authentifié eventuel X-Forwarded-User
-				// => fait dans Filtre location uniquement sur les authentifiés
-				//user := req.In.Header.Get(tools.Cfg.Proxy.UserHeader)
-				//req.Out.Header.Set(tools.Cfg.Proxy.UserHeader, user)
 			},
-			// Transport: intercepteur(trace),   // Pour dev trace
 		}
 		// Erreur retransmission and trace
 		proxy.ErrorHandler = errorHandler
@@ -119,7 +113,7 @@ func Init() {
 		// Trace des requetes eventuelle
 		if tools.Cfg.Proxy.Trace {
 			proxy.ModifyResponse = func(resp *http.Response) error {
-				fmt.Println("--> Backend status", resp.StatusCode)
+				fmt.Println(" --> ", resp.StatusCode)
 				return nil
 			}
 		}
@@ -164,7 +158,7 @@ func Init() {
 func serveProxy(w http.ResponseWriter, r *http.Request) {
 
 	// Filtrage sur ip,user,auth
-	status, data, code := filtreLocation(r)
+	status, ret := filtreLocation(r)
 	if status == http.StatusOK {
 
 		// Trouve le bon backend
@@ -180,8 +174,19 @@ func serveProxy(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
+		// Transmet les nouveaux cookies éventels
+		if ret != nil && len(ret.Setc) > 0 {
+			r.Header.Set("Cookie", ret.Cookie)
+		}
 		// Transmet la requette au back end et recoit la reponse
 		proxy.ServeHTTP(w, r)
+
+		// Transmet les nouveaux set cookies éventels en retour
+		if ret != nil && len(ret.Setc) > 0 {
+			for _, sc := range ret.Setc {
+				w.Header().Add("Set-Cookie", sc)
+			}
+		}
 		return
 	}
 	// Requiert une auth préalable
@@ -194,7 +199,7 @@ func serveProxy(w http.ResponseWriter, r *http.Request) {
 			//redir := "?redirect=" + r.URL.EscapedPath()
 			//http.Redirect(w, r, tools.Cfg.Proxy.UsedUrl + tools.Cfg.Openidc.LoginPath + redir, http.StatusFound)
 
-			// Appel direct en interne ClientLogin -> browser -> vers SSO
+			// Alternative : Appel direct en interne ClientLogin -> browser -> vers SSO
 			q := r.URL.Query()
 			q.Add("redirect", r.URL.EscapedPath())
 			r.URL.RawQuery = q.Encode()
@@ -210,10 +215,16 @@ func serveProxy(w http.ResponseWriter, r *http.Request) {
 	// Intercepté et renvoie un contenu calculé/patché
 	if status == http.StatusAlreadyReported {
 
+		// Custom http status code
+		if ret.Code >= http.StatusOK {
+			w.WriteHeader(ret.Code)
+		} else if len(ret.Data) == 0 {
+			w.WriteHeader(http.StatusOK)
+		}
 		// Custom response data
-		if len(data) > 0 {
-
+		if len(ret.Data) > 0 {
 			// data non nulles
+			data := ret.Data
 			// Cas standards seulement ( json ou formdata )
 			if data[0] == '{' || data[0] == '[' {
 				w.Header().Add("Content-Type", "application/json")
@@ -225,11 +236,11 @@ func serveProxy(w http.ResponseWriter, r *http.Request) {
 				w.Write(data)
 			}
 		}
-		// Custom http status code
-		if code >= http.StatusOK {
-			w.WriteHeader(code)
-		} else if len(data) == 0 {
-			w.WriteHeader(http.StatusOK)
+		// Custom Set cookie in response    "MyCook=value; Path=/; Max-Age=0; HttpOnly; Secure;"
+		for _, sc := range ret.Setc {
+			if sc != "" {
+				w.Header().Add("Set-Cookie", sc) // TODO Encode cookie value if not  ?
+			}
 		}
 		return // http.StatusOK
 	}
@@ -260,7 +271,7 @@ func filtreBackend(host, upath string) int {
 	return -1
 }
 
-func filtreLocation(r *http.Request) (int, []byte, int) {
+func filtreLocation(r *http.Request) (int, *ReturnJs) {
 
 	// Ip source (si besoin)
 	ip := ""
@@ -268,7 +279,7 @@ func filtreLocation(r *http.Request) (int, []byte, int) {
 	// Trace des requetes eventuelle
 	if tools.Cfg.Proxy.Trace {
 		ip = getSourceIP(r)
-		fmt.Println(ip, r.Host, r.Method, r.URL.Path, r.URL.RawQuery)
+		fmt.Print(ip, " ", r.Host, " ", r.Method, " ", r.URL.Path, r.URL.RawQuery)
 	}
 
 	// Chemin demandé: non vide
@@ -295,7 +306,7 @@ func filtreLocation(r *http.Request) (int, []byte, int) {
 					r.Header.Del(tools.Cfg.Proxy.UserHeader)
 
 					// Demande une redirection vers sso
-					return http.StatusNonAuthoritativeInfo, nil, 0
+					return http.StatusNonAuthoritativeInfo, nil
 				}
 				// Transmet au backend l'utilisateur logué X-Forwarded-User
 				r.Header.Set(tools.Cfg.Proxy.UserHeader, user)
@@ -308,7 +319,7 @@ func filtreLocation(r *http.Request) (int, []byte, int) {
 
 					// Utilisateur non autorisé ?
 					if !slices.Contains(lu, user) {
-						return http.StatusForbidden, nil, 0
+						return http.StatusForbidden, nil
 					}
 				}
 			}
@@ -332,7 +343,7 @@ func filtreLocation(r *http.Request) (int, []byte, int) {
 				}
 				// Ip Non autorisée ?
 				if !found {
-					return http.StatusForbidden, nil, 0
+					return http.StatusForbidden, nil
 				}
 			}
 			// Javascript to execute ( uniquement si pas déjà en cours )
@@ -345,19 +356,22 @@ func filtreLocation(r *http.Request) (int, []byte, int) {
 				// On error : do not retry
 				if len(loc.Content) == 0 {
 					loc.ExecJs = ""
-					return http.StatusNotFound, nil, 0
+					return http.StatusNotFound, nil
 				}
-
-				// Execute Js file
-				data, code := executeJs(loc.Content, r)
-
-				if data != nil || code > 0 {
+				if tools.Cfg.Proxy.Trace {
+					fmt.Println(" ==> ", loc.ExecJs)
+				}
+				// ***** Execute Js file *******
+				ret := executeJs(loc.Content, r)
+				if tools.Cfg.Proxy.Trace {
+					fmt.Print(" == ", r.Method, " ", r.URL.Path, r.URL.RawQuery)
+				}
+				if ret != nil && ret.Code > 0 {
 					// Return custom reponse
-					return http.StatusAlreadyReported, data, code
+					return http.StatusAlreadyReported, ret
 				}
-
 				// Appel normal r, otionnellement patchée par js
-				return http.StatusOK, nil, 0
+				return http.StatusOK, ret
 
 				// Place holder file to return
 			} else if loc.PhFile != "" {
@@ -369,21 +383,23 @@ func filtreLocation(r *http.Request) (int, []byte, int) {
 				// On error : do not retry
 				if len(loc.Content) == 0 {
 					loc.PhFile = ""
-					return http.StatusNotFound, nil, 0
+					return http.StatusNotFound, nil
 				}
 				// Ne transmet pas au backend, retourne content
-				return http.StatusAlreadyReported, loc.Content, http.StatusOK
+				ret := ReturnJs{Code: http.StatusOK, Data: loc.Content}
+				return http.StatusAlreadyReported, &ret
 
 				// Placeholder direct content to return
 			} else if len(loc.Content) > 0 {
 
 				// Ne transmet pas au backend, retourne content
-				return http.StatusAlreadyReported, loc.Content, http.StatusOK
+				ret := ReturnJs{Code: http.StatusOK, Data: loc.Content}
+				return http.StatusAlreadyReported, &ret
 			}
 		}
 	}
 	// Contraintes passées
-	return http.StatusOK, nil, 0
+	return http.StatusOK, nil
 }
 
 // Charge un fichier
@@ -415,17 +431,3 @@ func getAuthUser(r *http.Request) string {
 func errorHandler(w http.ResponseWriter, r *http.Request, err error) {
 	http.Error(w, err.Error(), http.StatusBadGateway)
 }
-
-/*  For Dev : see call of trace
-
-func trace(req *http.Request) (*http.Response, error) {
-	fmt.Println("→ Backend URL: %s\n", req.URL.String())
-	return http.DefaultTransport.RoundTrip(req)
-}
-
-type intercepteur func(*http.Request) (*http.Response, error)
-
-func (f intercepteur) RoundTrip(r *http.Request) (*http.Response, error) {
-	return f(r)
-}
-*/
