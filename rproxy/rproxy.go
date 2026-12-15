@@ -157,6 +157,18 @@ func Init() {
 // Trouve la bonne route
 func serveProxy(w http.ResponseWriter, r *http.Request) {
 
+	// Trace des requetes eventuelle
+	statusCode := 0
+	if tools.Cfg.Proxy.Trace {
+		ip := getSourceIP(r)
+		fmt.Print(ip, " ", r.Host, " ", r.Method, " ", r.URL.Path, " ", r.URL.RawQuery)
+		defer func() {
+			if statusCode > 0 {
+				fmt.Println(" --> ", statusCode)
+			}
+		}()
+	}
+
 	// Filtrage sur ip,user,auth
 	status, ret := filtreLocation(r)
 	if status == http.StatusOK {
@@ -165,12 +177,14 @@ func serveProxy(w http.ResponseWriter, r *http.Request) {
 		i := filtreBackend(r.Host, r.URL.Path)
 		if i < 0 {
 			// Pas trouvé
+			statusCode = http.StatusNotFound
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
 		proxy := proxies[i]
 		if proxy == nil {
 			// Pas trouvé
+			statusCode = http.StatusNotFound
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
@@ -208,6 +222,7 @@ func serveProxy(w http.ResponseWriter, r *http.Request) {
 
 		} else {
 			// Non autorisé
+			statusCode = http.StatusForbidden
 			w.WriteHeader(http.StatusForbidden)
 		}
 		return
@@ -217,8 +232,10 @@ func serveProxy(w http.ResponseWriter, r *http.Request) {
 
 		// Custom http status code
 		if ret.Code >= http.StatusOK {
+			statusCode = ret.Code
 			w.WriteHeader(ret.Code)
 		} else if len(ret.Data) == 0 {
+			statusCode = http.StatusOK
 			w.WriteHeader(http.StatusOK)
 		}
 		// Custom response data
@@ -245,6 +262,7 @@ func serveProxy(w http.ResponseWriter, r *http.Request) {
 		return // http.StatusOK
 	}
 	// Non conforme aux filtres : status d'erreur
+	statusCode = status
 	w.WriteHeader(status)
 }
 
@@ -275,12 +293,6 @@ func filtreLocation(r *http.Request) (int, *ReturnJs) {
 
 	// Ip source (si besoin)
 	ip := ""
-
-	// Trace des requetes eventuelle
-	if tools.Cfg.Proxy.Trace {
-		ip = getSourceIP(r)
-		fmt.Print(ip, " ", r.Host, " ", r.Method, " ", r.URL.Path, r.URL.RawQuery)
-	}
 
 	// Chemin demandé: non vide
 	path := r.URL.Path
@@ -364,7 +376,7 @@ func filtreLocation(r *http.Request) (int, *ReturnJs) {
 				// ***** Execute Js file *******
 				ret := executeJs(loc.Content, r)
 				if tools.Cfg.Proxy.Trace {
-					fmt.Print(" == ", r.Method, " ", r.URL.Path, r.URL.RawQuery)
+					fmt.Print(" == ", r.Method, " ", r.URL.Path, " ", r.URL.RawQuery)
 				}
 				if ret != nil && ret.Code > 0 {
 					// Return custom reponse
