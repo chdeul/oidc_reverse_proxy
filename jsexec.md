@@ -101,6 +101,7 @@ data = ldapCall( url, bind, pasword, dn, search_pattern, attr )
 Search into ldap,  url is required ( ldap://host:port ,  no ldaps)
 - For unauthentified : empty bind and password parameters
 - To check a password (bind only) : no dn, search_pattern, attr parameters 
+- Scope is children of dn    TODO Scope option 
 
 > Note: data format is multi-lines (\n separator)<br>
   attr=valeur,attr=valeur,attr=valeur1:valeur2<br>
