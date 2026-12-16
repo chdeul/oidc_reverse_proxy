@@ -13,7 +13,7 @@ proxy:
   userheader : X-Forwarded-User
   resourcespath : "/resources/"
   rootca: "./custom/rootCA.pem"
-  trace : true
+  trace : false
 
 # Auth Openid connect
 openidc:

@@ -13,7 +13,7 @@ function execjs()
         ////println( "  Autologin mantis " )
 
         // Use frontend url to get login page, or backend url  
-        let page = httpCall(Method, Frontend_URL, "", "") 
+        let page = httpCall(Method, Frontend_URL) 
 
         ////println( "  login_page : " , Status )
         if ( Status != 200 ) {
@@ -32,7 +32,7 @@ function execjs()
         let  fdata = "form-data&return=index.php&login_token=" + reqid + "&username=" + Remote_User 
        
         // Use frontend url to get login page, or backend url  
-        page = httpCall("POST", Frontend_URL.replace("login_page","login_password_page"), "", fdata) 
+        page = httpCall("POST", Frontend_URL.replace("login_page","login_password_page"), null, fdata) 
 
         ////println( "  login_password_page : " , Status )
         if ( Status != 200 ) {

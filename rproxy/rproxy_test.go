@@ -3,6 +3,7 @@ package rproxy
 import (
 	"fmt"
 	"io"
+	"main/tools"
 	"net/http"
 	"os"
 	"sync"
@@ -97,6 +98,25 @@ func TestExecJs(t *testing.T) {
 	call(t, "https://localhost:8443/mantis/dummy/error.html", http.StatusInternalServerError)
 }
 
+func TestCostJs(t *testing.T) {
+
+	// Log off
+	old := tools.Cfg.Proxy.Trace
+	tools.Cfg.Proxy.Trace = false
+
+	start := time.Now()
+	for range 100 {
+		// Simple call to js runtime, with no http call to backend
+		call(t, "https://localhost:8443/mantis/dummy/in_out.html", http.StatusOK)
+	}
+	elapsed := time.Since(start)
+
+	// Restore log level
+	tools.Cfg.Proxy.Trace = old
+
+	fmt.Printf("Requêtes js/sec   : %.2f\n", float64(100)/elapsed.Seconds())
+}
+
 /* Test de charge : test --> proxy --> API mantis */
 /* Sur le même PC : supporte au moins 50 utilisateurs simultanés sollicitant à fond */
 /* c'est mantis qui limite en premier */
@@ -111,6 +131,10 @@ func TestCharge(t *testing.T) {
 	req, _ := http.NewRequest("GET", url, nil)
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Authorization", token)
+
+	// Log off
+	old := tools.Cfg.Proxy.Trace
+	tools.Cfg.Proxy.Trace = false
 
 	// Charge
 	concurrency := 50 // Nombre de goroutines simultanées
@@ -159,6 +183,9 @@ func TestCharge(t *testing.T) {
 	wg.Wait()
 
 	elapsed := time.Since(start)
+
+	// Restore log level
+	tools.Cfg.Proxy.Trace = old
 
 	// Statistiques
 	fmt.Printf("\n=== Charge: Résultats ===\n")

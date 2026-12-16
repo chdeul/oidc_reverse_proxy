@@ -1,18 +1,19 @@
 # How to use reverse proxy "jsexec" field
 
-The __jsexec__ field in config file may be used to do specific treatment, or task on some input request, by calling javascript into proxy server ( Not on browser ).
+The __jsexec__ field in config file can be used to do specific treatment or task, on some input request, by calling javascript into proxy server (not on browser).
 
 Examples : 
 * Doing a specific and complex filtering ( not only simple ip or user )
 * Automate authentication , with csrf requestid and cookies management
 * Transform method : a GET logout request  to  POST logout request
+* Add some headers before calling backend 
 * Etc.
 
 This offer a lot of facilities, and customisations, with no rebuild of proxy binary, no experience of GO proxy source code.
 
-> Warning: the call of javascript may slow a lot the request/response : do jsexec only on few an specific requests . 
+> Warning: the call of javascript may slow a little the request/response : do jsexec treatment only on few  specific requests, even if the cost of calling js is low compare to http call cost.
 
-# Principe
+# Principle
 
 This is an example of calling sequence in case of login automation, needing info ( csrf request-id )
 
@@ -23,15 +24,15 @@ sequenceDiagram
     participant Javascript
     participant Backend
 
-    Client->>Reverse-Proxy: GET /frontend/url
+    Client->>Reverse-Proxy: GET /frontend/tool/login
     Reverse-Proxy-->>Javascript: jsexec call
     Javascript-->>Backend :  httpCall to get info
     Backend-->>Javascript : data with info   
     Javascript--)Javascript : extract info
     Javascript-->>Reverse-Proxy : reWrite request 
-    Reverse-Proxy-->>Backend :  /frontend/url with info
-    Backend-->>Reverse-Proxy : automated response   
-    Reverse-Proxy-->>Client : response
+    Reverse-Proxy-->>Backend : POST /frontend/tool/login with info
+    Backend-->>Reverse-Proxy : automated session , cookie  
+    Reverse-Proxy-->>Client : response, logged
     Note over Javascript: No nesting
 ```
 
@@ -48,7 +49,7 @@ function execjs() {
 execjs()
 ```
 
-This example do nothing : the input request will be transmitted to backend as normal case.
+This example do nothing : the input request will be transmitted to backend as in normal case.
 
 ## Input variables
 

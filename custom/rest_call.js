@@ -16,7 +16,7 @@ function execjs()
    ////println( "httpCall : GET " , Frontend_URL )
  
    // Use frontend url, or backend url , all in values ( see in_out.js ) 
-   const json = httpCall("GET", Frontend_URL, "VARUcfBRltaH14PmwdVZ_AMd-87TLQqz", "") 
+   const json = httpCall("GET", Frontend_URL, "VARUcfBRltaH14PmwdVZ_AMd-87TLQqz", "body", {"toto":"tutu"}) 
 
    // Recupération from httpCall
    const code = Status          // int : http response status
