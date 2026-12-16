@@ -71,6 +71,8 @@ Test with Mantis-BT , Nexus-OSS and Openproject Clients
 * note : on docker, mount volume for custom configuration files
 * note : TODO on docker, some ENV variables
 
+> Custom with Javascript : see the [__How To__](jsexec.md)
+
 ## Http Endpoints
 
 Depending on the proxy.yml configuration, the available endpoints are:
