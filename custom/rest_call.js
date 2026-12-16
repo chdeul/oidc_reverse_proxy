@@ -1,6 +1,6 @@
  // Example of Http request callable from js  
  //
- // data = httpCall( method, url, token, body, cookie ) 
+ // data = httpCall( method, url, token, body ) 
  //
  // set at return the variables  Set_Cookies,  Status  into  javascript
  //

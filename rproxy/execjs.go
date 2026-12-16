@@ -22,6 +22,7 @@ type ReturnJs struct {
 	Code   int
 	Setc   []string
 	Cookie string
+	Seth   map[string]string
 }
 
 // Execute javascript with an integrated js-runtime
@@ -127,9 +128,10 @@ func executeJs(javascript []byte, r *http.Request) (ret *ReturnJs) {
 // Selon resultat js : Modifie la requete initiale éventuellement
 func rewriteRequest(r *http.Request, values map[string]string) *ReturnJs {
 
-	var data string
-	var code int = 0
-	var setc []string
+	data := ""
+	code := 0
+	setc := []string{}
+	seth := map[string]string{}
 	for param, val := range values {
 
 		// Patchs possibles de requete
@@ -153,26 +155,29 @@ func rewriteRequest(r *http.Request, values map[string]string) *ReturnJs {
 		case "Set-Cookies":
 			setc = strings.Split(val, ", ")
 
-		// Header divers, Cookie, ...
+		// Header divers, Content-Type, ...
 		default:
+			seth[param] = val
 			r.Header.Set(param, val)
 		}
 	}
-	return &ReturnJs{Code: code, Data: []byte(data), Setc: setc}
+	return &ReturnJs{Code: code, Data: []byte(data), Setc: setc, Seth: seth}
 }
 
 func registerTools(vm *goja.Runtime) {
 
 	// Set function to allow fmt log from js
 	vm.Set("println", func(args ...interface{}) {
-		fmt.Println(args...)
+		if tools.Cfg.Proxy.Trace {
+			fmt.Println(args...)
+		}
 	})
 
 	// Function to do in js synchronized Http or Ldap Call
 	vm.Set("httpCall",
 
 		// Http func callable from js
-		func(method, url, token, body string) string {
+		func(method, url, token, body string, headers map[string]string) string {
 
 			var ct string
 			var buf bytes.Buffer
@@ -206,14 +211,19 @@ func registerTools(vm *goja.Runtime) {
 			if token != "" {
 				req.Header.Set("Authorization", token)
 			}
+			// Custom headers
+			for h, v := range headers {
+				req.Header.Set(h, v)
+			}
 			// Appel depuis js
 			client := &http.Client{
 				CheckRedirect: func(req *http.Request, via []*http.Request) error {
 					// Evite le rebouclage sur redirection dans execjs
 					req.Header.Set("X-Internal-Call", "true")
-					return nil // Traite la redirection
+					return nil // Mais Traite la redirection
 				}}
 
+			// Dump request
 			//by, _ := httputil.DumpRequestOut(req, true)
 			//fmt.Print(string(by))
 
@@ -224,6 +234,7 @@ func registerTools(vm *goja.Runtime) {
 				return ""
 			}
 
+			// Dump response
 			//by, _ = httputil.DumpResponse(resp, false)
 			//fmt.Print(string(by))
 
@@ -303,12 +314,13 @@ func registerTools(vm *goja.Runtime) {
 
 func mergeCookies(vm *goja.Runtime, newset []string) []string {
 
-	// Precedents sets
+	// 0. Precedents sets cookies
 	oldset := []string{}
 	liste := vm.Get("Set_Cookies").String()
 	if liste != "" {
 		oldset = strings.Split(liste, ", ")
 	}
+	// Précedents cookies
 	cookies := []string{}
 	liste = vm.Get("Cookie").String()
 	if liste != "" {

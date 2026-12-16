@@ -169,8 +169,10 @@ func serveProxy(w http.ResponseWriter, r *http.Request) {
 		}()
 	}
 
-	// Filtrage sur ip,user,auth
+	// Filtrage sur ip,user,auth, traitements spéciaux
 	status, ret := filtreLocation(r)
+
+	// Cas normal, passe au backend
 	if status == http.StatusOK {
 
 		// Trouve le bon backend
@@ -192,7 +194,7 @@ func serveProxy(w http.ResponseWriter, r *http.Request) {
 		if ret != nil && len(ret.Setc) > 0 {
 			r.Header.Set("Cookie", ret.Cookie)
 		}
-		// Transmet la requette au back end et recoit la reponse
+		// **** Transmet la requette au back end et recoit la reponse ****
 		proxy.ServeHTTP(w, r)
 
 		// Transmet les nouveaux set cookies éventels en retour
@@ -219,6 +221,7 @@ func serveProxy(w http.ResponseWriter, r *http.Request) {
 			r.URL.RawQuery = q.Encode()
 			r.URL.Path = tools.Cfg.Openidc.LoginPath
 			auth.ClientLogin(w, r)
+			statusCode = http.StatusFound // déjà tracé ?
 
 		} else {
 			// Non autorisé
@@ -231,7 +234,7 @@ func serveProxy(w http.ResponseWriter, r *http.Request) {
 	if status == http.StatusAlreadyReported {
 
 		// Custom http status code
-		if ret.Code >= http.StatusOK {
+		if ret.Code > 0 {
 			statusCode = ret.Code
 			w.WriteHeader(ret.Code)
 		} else if len(ret.Data) == 0 {
@@ -244,10 +247,10 @@ func serveProxy(w http.ResponseWriter, r *http.Request) {
 			data := ret.Data
 			// Cas standards seulement ( json ou formdata )
 			if data[0] == '{' || data[0] == '[' {
-				w.Header().Add("Content-Type", "application/json")
+				w.Header().Set("Content-Type", "application/json")
 				w.Write(data)
 			} else if r.Method == http.MethodPost {
-				w.Header().Add("Content-Type", "application/x-www-form-urlencoded")
+				w.Header().Set("Content-Type", "application/x-www-form-urlencoded")
 				w.Write(data)
 			} else { // texte, html
 				w.Write(data)
@@ -259,7 +262,13 @@ func serveProxy(w http.ResponseWriter, r *http.Request) {
 				w.Header().Add("Set-Cookie", sc) // TODO Encode cookie value if not  ?
 			}
 		}
-		return // http.StatusOK
+		// Custom other header in response (may override default content-type above)
+		for sh, hv := range ret.Seth {
+			if sh != "" {
+				w.Header().Set(sh, hv)
+			}
+		}
+		return
 	}
 	// Non conforme aux filtres : status d'erreur
 	statusCode = status
