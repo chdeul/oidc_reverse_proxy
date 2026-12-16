@@ -262,13 +262,27 @@ func registerTools(vm *goja.Runtime) {
 			}
 			defer l.Close()
 
-			// Authentified read for get password
+			// Authentified read for get or check password
 			if pwd != "" {
 				err = l.Bind(bind, pwd)
 			} else {
 				err = l.UnauthenticatedBind("")
 			}
-
+			// Case check password only
+			if dn == "" || search == "" || attr == "" {
+				if err == nil {
+					vm.Set("Status", http.StatusOK)
+					return "ok"
+				} else {
+					vm.Set("Status", http.StatusForbidden)
+					return "fail"
+				}
+			}
+			if err != nil {
+				fmt.Println("LDAP request error :", err)
+				vm.Set("Status", http.StatusInternalServerError)
+				return ""
+			}
 			// TODO not children only
 			// Filter on objets "ou=users,dc=ldap,dc=example,dc=org"
 			searchRequest := ldap.NewSearchRequest(dn,

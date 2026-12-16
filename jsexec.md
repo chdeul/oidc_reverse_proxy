@@ -85,22 +85,23 @@ data = httpCall( method, url, token, body, headers )
 > __Cookies management__ : Cookies are transmitted to each http request automatically. __Cookie__ variable may be updated after httpCall. Note that __Set_Cookies__ variable contains the all changes of cookie from start of jsexec file. The set cookie wil be return back to browser at end of jsexec file.  You have nothing to do.   To create your own cookie : see Outputs.
 
 - method, url (required) : string,  with query string if needed 
-- token, body (optionnal) : string
-- headers (optionnal) : map[string] of string , example :
+- token, body (optional) : string
+- headers (optional) : map[string] of string , example : { "Content-Type": "application/xml", "REMOTE_USER": "Me" }
 
-{ "Content-Type": "application/xml", "REMOTE_USER": "Me" }
+> Note : for url, you can use a frontend url, or backend url. In case of frontend url associated with jsexec file, called by httpCall, the javascript will be ignored : a normal proxified http call if done (No javacript nesting).
 
-> Note : for url, you can use a frontend url, or backend url. In case of frontend url associated with jsexec file, the javascript will be ignored : a normal proxified http call if done (No javacript nesting).
-
-> Note: redirections are followed.  TODO: option no_redirection
+> Note: redirections are followed on httpCall.  TODO: option no_redirection
 
 #### ldapCall
 
 ```
 data = ldapCall( url, bind, pasword, dn, search_pattern, attr )
-// TODO :  add search scope parameter 
-// TODO :  ldapBind to check a password
 ```
+
+Search into ldap,  url is required ( ldap://host:port ,  no ldaps)
+- For unauthentified : empty bind and password parameters
+- To check a password (bind only) : no dn, search_pattern, attr parameters 
+
 > Note: data format is multi-lines (\n separator)<br>
   attr=valeur,attr=valeur,attr=valeur1:valeur2<br>
   attr=valeur,attr=valeur,attr=valeur1:valeur2:valeur3<br>
@@ -108,7 +109,7 @@ data = ldapCall( url, bind, pasword, dn, search_pattern, attr )
 
 #### println
 
-Require : into proxy.xml,  Trace: true
+Require : into proxy.xml,  Proxy.Trace: true
 
 ```
 println( string, or var... )
