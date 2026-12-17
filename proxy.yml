@@ -55,7 +55,9 @@ locations:
   - { path : "/mantis/api/rest/users/888",        execjs : "./custom/rest_call.js" }
   - { path : "/mantis/dummy/ldap_call.html",      execjs : "./custom/ldap_call.js" }
   - { path : "/mantis/dummy/error.html",          execjs : "./custom/error.js" }
-  - { path : "/mantis/login_page.php",            execjs : "./custom/autologin.js" }
+  - { path : "/mantis/login_page.php",            execjs : "./custom/autologin.js", trace: "dump" }
+  - { path : "/mantis/login.php",                 trace: "dump" }
+  - { path : "/mantis/login_password_page.php",   trace: "dump" }
   # - { path : "/mantis/logout_page.php",           content : !!binary RGlzY29ubmVjdGVkIQ==  } # Disconnected! en base64
   #- path : "/example"
   #  auth : true

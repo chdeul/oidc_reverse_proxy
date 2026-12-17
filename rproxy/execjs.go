@@ -8,6 +8,7 @@ import (
 	"main/auth"
 	"main/tools"
 	"maps"
+	"net"
 	"net/http"
 	"net/url"
 	"slices"
@@ -35,8 +36,6 @@ var tlsConfig *tls.Config
 
 // Execute javascript with an integrated js-runtime
 func executeJs(javascript []byte, r *http.Request) (ret *ReturnJs) {
-
-	trace := locTrace(r)
 
 	// Tracer les erreurs fatales
 	defer func() {
@@ -107,7 +106,7 @@ func executeJs(javascript []byte, r *http.Request) (ret *ReturnJs) {
 	}
 
 	// Functions usable into js
-	registerTools(vm, trace)
+	registerTools(vm, r)
 
 	// ******************************************************
 	// **** Execute JS using that variables, result map  ****
@@ -186,7 +185,9 @@ func rewriteRequest(r *http.Request, values map[string]string) *ReturnJs {
 	return &ReturnJs{Code: code, Data: []byte(data), Setc: setc, Seth: seth}
 }
 
-func registerTools(vm *goja.Runtime, trace string) {
+func registerTools(vm *goja.Runtime, r *http.Request) {
+
+	trace := locTrace(r)
 
 	// Set function to allow fmt log from js
 	vm.Set("println", func(args ...interface{}) {
@@ -225,19 +226,26 @@ func registerTools(vm *goja.Runtime, trace string) {
 			}
 
 			// X-Forwarded
-			//req.Header.Set("X-Forwarded-For", "10.88.0.1:443")
-			//req.Header.Set("X-Forwarded-Host", "localhost:8443")
-			//req.Header.Set("X-Forwarded-Proto", "https")
+			req.Header.Set("X-Forwarded-Host", r.Host)
+			if r.TLS == nil {
+				req.Header.Set("X-Forwarded-Proto", "http")
+			} else {
+				req.Header.Set("X-Forwarded-Proto", "https")
+			}
+			clientIP, _, e := net.SplitHostPort(r.RemoteAddr)
+			if e != nil {
+				req.Header.Set("X-Forwarded-For", clientIP)
+			}
 
-			//req.Header.Set("User-Agent", "")
-			//req.Header.Set("Origin", "https://pc.local")
-			//req.Header.Set("Referer", "")
+			req.Header.Set("User-Agent", r.Header.Get("User-Agent"))
+			req.Header.Set("Origin", r.Header.Get("Origin"))
+			//req.Header.Set("Referer", r.Header.Get("Referer"))
 
 			//req.Header.Set("Sec-Fetch-*, "")
 			//  Sec-fetch-dest:document
 			//  Sec-fetch-mode:navigate
 			//  Sec-fetch-site:same-origin
-			//  Sec-fetch-user:?1
+			//  Sec-fetch-user:1
 
 			req.Header.Set("Content-Type", ct)
 			req.Header.Set("X-Internal-Call", "true")
@@ -268,7 +276,8 @@ func registerTools(vm *goja.Runtime, trace string) {
 
 			// Dump request
 			if trace == "dump" {
-				fmt.Print("\033[31m")
+				fmt.Println("")
+				fmt.Println("\033[31mINTERNAL\033[0m")
 				myDumpRequest(req)
 			}
 			resp, err := client.Do(req)
@@ -279,6 +288,7 @@ func registerTools(vm *goja.Runtime, trace string) {
 			}
 			// Dump response
 			if trace == "dump" {
+				fmt.Println("\033[31mRESPONSE\033[0m")
 				myDumpResponse(resp)
 			}
 			defer resp.Body.Close()

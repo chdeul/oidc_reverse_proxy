@@ -186,15 +186,14 @@ func serveProxy(w http.ResponseWriter, r *http.Request) {
 		if ret != nil && len(ret.Setc) > 0 {
 			r.Header.Set("Cookie", ret.Cookie)
 		}
-		// **** Transmet la requette au back end et recoit la reponse ****
-		proxy.ServeHTTP(w, r)
-
 		// Transmet les nouveaux set cookies éventels en retour
 		if ret != nil && len(ret.Setc) > 0 {
 			for _, sc := range ret.Setc {
 				w.Header().Add("Set-Cookie", sc)
 			}
 		}
+		// **** Transmet la requette au back end et recoit la reponse ****
+		proxy.ServeHTTP(w, r)
 		return
 	}
 	// Requiert une auth préalable
@@ -389,21 +388,33 @@ func filtreLocation(r *http.Request) (*http.Request, int, *ReturnJs) {
 					return r, http.StatusNotFound, nil
 				}
 				if loc.Trace != "" && loc.Trace != "false" {
-					fmt.Print("\033[31m")
-					fmt.Print(r.Host, " ", r.Method, " ", r.URL.Path, " ", r.URL.RawQuery)
+					fmt.Print()
+					fmt.Println("\033[31m", loc.ExecJs, " ", r.Host, " ", r.Method, " ", r.URL.Path, "\033[0m ", r.URL.RawQuery)
 				}
 				// ***** Execute Js file *******
 				ret := executeJs(loc.Content, r)
 
 				if loc.Trace != "" && loc.Trace != "false" {
 					if ret != nil && ret.Code > 0 {
-						fmt.Println(" => data", len(ret.Data), "cookie",
+						fmt.Println("\033[31m => data nb:", len(ret.Data), "cookie",
 							strings.Count(ret.Cookie, "=")+1,
 							"set-c", len(ret.Setc), "headers",
-							len(ret.Seth), " --> ", ret.Code)
+							len(ret.Seth), " --> ", ret.Code, "\033[0m")
 					} else {
-						fmt.Println(" =>", r.Host, " ", r.Method, " ", r.URL.Path, " ", r.URL.RawQuery)
-						// fmt.Println("\033[0m")
+
+						// Dump request
+						if loc.Trace == "dump" {
+							fmt.Println("")
+							fmt.Println("\033[31mREWRITTEN\033[0m")
+							myDumpRequest(r)
+						}
+						fmt.Println(" =>", r.Host, r.Method, r.URL.Path, r.URL.RawQuery)
+						if ret != nil {
+							fmt.Println("\033[31m => data nb:", len(ret.Data), "cookie",
+								strings.Count(ret.Cookie, "=")+1,
+								"set-c", len(ret.Setc), "headers",
+								len(ret.Seth), "\033[0m")
+						}
 					}
 				}
 				if ret != nil && ret.Code > 0 {
@@ -473,7 +484,6 @@ func errorHandler(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 func myDumpRequest(r *http.Request) {
-	fmt.Printf("\n")
 	fmt.Printf("Méthode : %s\n", r.Method)
 	fmt.Printf("URL     : %s\n", r.URL.String())
 	fmt.Printf("URI     : %s\n", r.RequestURI)
@@ -487,7 +497,6 @@ func myDumpRequest(r *http.Request) {
 }
 
 func myDumpResponse(r *http.Response) {
-	fmt.Printf("\n")
 	fmt.Printf("=> Status : %d\n", r.StatusCode)
 	fmt.Printf("NbBytes   : %d\n", r.ContentLength)
 	fmt.Printf("Headers   :\n")
