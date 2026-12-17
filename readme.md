@@ -143,7 +143,7 @@ locations:
   - { path : "/nexus/service/rest/",    auth : false  }
   - { path : "/nexus/",                 auth : true }
   - { path : "/openproject/assets/logo_openproject_white_big-2c...a1.png",    phfile : "./resources/mylogo.png" }
-  - { path : "/openproject/login",      auth: true,      execjs : "./custom/op_autologin.js" }
+  - { path : "/openproject/login",      auth: true,   trace: "dump",   execjs : "./custom/op_autologin.js" }
 
   #- path : "/example"
   #  auth : true
@@ -152,6 +152,7 @@ locations:
   #  content : "SGVsbG8sIFdvcmxkIQ=="  # Hello, world ! en base64
   #  phfile : "./resources/logo.png" 
   #  execjs : "./custom/auth.js"
+  #  trace : "on"  # ou "dump"  sur cette location seule 
   ##  note, the 3 last parameters are exclusive each others
 ```
 

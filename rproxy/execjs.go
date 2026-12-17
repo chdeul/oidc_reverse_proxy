@@ -2,8 +2,10 @@ package rproxy
 
 import (
 	"bytes"
+	"crypto/tls"
 	"fmt"
 	"io"
+	"main/auth"
 	"main/tools"
 	"maps"
 	"net/http"
@@ -11,22 +13,30 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/dop251/goja"
 	"github.com/go-ldap/ldap/v3"
 )
 
+// Execjs returned structure
 type ReturnJs struct {
-	Data   []byte
-	Code   int
-	Setc   []string
-	Cookie string
-	Seth   map[string]string
+	Data   []byte            // Body
+	Code   int               // http status code
+	Setc   []string          // Set-Cookie values
+	Cookie string            // Cookies
+	Seth   map[string]string // Headers
 }
+
+// Global trusted cert
+var initOnce sync.Once
+var tlsConfig *tls.Config
 
 // Execute javascript with an integrated js-runtime
 func executeJs(javascript []byte, r *http.Request) (ret *ReturnJs) {
+
+	trace := locTrace(r)
 
 	// Tracer les erreurs fatales
 	defer func() {
@@ -83,24 +93,34 @@ func executeJs(javascript []byte, r *http.Request) (ret *ReturnJs) {
 
 	// Json ou form-data body
 	if r.Body != nil && nb > 0 && (isJson || isFdata) {
-		body, _ := io.ReadAll(r.Body)
-		defer r.Body.Close()
+
+		// Read body and reinject to be able to reread !
+		body, err := io.ReadAll(r.Body)
+		if err == nil {
+			r.Body.Close()
+			r.Body = io.NopCloser(bytes.NewReader(body))
+			r.ContentLength = int64(len(body))
+		}
 		vm.Set("Body", string(body))
 	} else {
 		vm.Set("Body", "")
 	}
-	// Functions usable into js
-	registerTools(vm)
 
-	// ******************************************************/
-	// **** Execute JS using that variables, result map  ****/
+	// Functions usable into js
+	registerTools(vm, trace)
+
+	// ******************************************************
+	// **** Execute JS using that variables, result map  ****
 	result, err := vm.RunString(string(javascript))
+
 	if err != nil {
 		fmt.Println("Erreur d'exécution js : ", err)
 		return &ReturnJs{Code: http.StatusInternalServerError}
 	}
+
 	// Resultat du js : map de patchs requete ou données
 	ty := result.ExportType().String()
+
 	if strings.HasPrefix(ty, "map") {
 		var values map[string]string
 		err = vm.ExportTo(result, &values)
@@ -117,8 +137,10 @@ func executeJs(javascript []byte, r *http.Request) (ret *ReturnJs) {
 	} else if strings.HasPrefix(ty, "int") {
 		ret = &ReturnJs{Code: int(result.ToInteger())}
 	} else {
+
 		ret = &ReturnJs{Code: http.StatusInternalServerError}
 	}
+
 	// Add set cookies survenus
 	ret.Setc = mergeCookies(vm, ret.Setc)
 	ret.Cookie = vm.Get("Cookie").String()
@@ -164,11 +186,11 @@ func rewriteRequest(r *http.Request, values map[string]string) *ReturnJs {
 	return &ReturnJs{Code: code, Data: []byte(data), Setc: setc, Seth: seth}
 }
 
-func registerTools(vm *goja.Runtime) {
+func registerTools(vm *goja.Runtime, trace string) {
 
 	// Set function to allow fmt log from js
 	vm.Set("println", func(args ...interface{}) {
-		if tools.Cfg.Proxy.Trace {
+		if trace != "" {
 			fmt.Println(args...)
 		}
 	})
@@ -193,7 +215,7 @@ func registerTools(vm *goja.Runtime) {
 				buf.ReadFrom(strings.NewReader(body))
 			} else {
 				// No body
-				ct = "text/html; charset=utf-8"
+				ct = "text/html; charset=UTF-8"
 			}
 
 			// Requete
@@ -202,21 +224,42 @@ func registerTools(vm *goja.Runtime) {
 				return "Request from js error : " + err.Error()
 			}
 
-			//req.Header.Set("Origin", "")
+			// X-Forwarded
+			//req.Header.Set("X-Forwarded-For", "10.88.0.1:443")
+			//req.Header.Set("X-Forwarded-Host", "localhost:8443")
+			//req.Header.Set("X-Forwarded-Proto", "https")
+
+			//req.Header.Set("User-Agent", "")
+			//req.Header.Set("Origin", "https://pc.local")
 			//req.Header.Set("Referer", "")
-			cookie := vm.Get("Cookie").String()
+
+			//req.Header.Set("Sec-Fetch-*, "")
+			//  Sec-fetch-dest:document
+			//  Sec-fetch-mode:navigate
+			//  Sec-fetch-site:same-origin
+			//  Sec-fetch-user:?1
+
 			req.Header.Set("Content-Type", ct)
 			req.Header.Set("X-Internal-Call", "true")
+
+			cookie := vm.Get("Cookie").String()
 			req.Header.Set("Cookie", cookie)
 			if token != "" {
 				req.Header.Set("Authorization", token)
 			}
-			// Custom headers
+			// Custom headers (can override computed ct)
 			for h, v := range headers {
 				req.Header.Set(h, v)
 			}
+			// Trusted cert
+			initOnce.Do(func() {
+				tlsConfig = auth.ConfigTrustedCertFiles()
+			})
 			// Appel depuis js
 			client := &http.Client{
+				Transport: &http.Transport{
+					TLSClientConfig: tlsConfig,
+				},
 				CheckRedirect: func(req *http.Request, via []*http.Request) error {
 					// Evite le rebouclage sur redirection dans execjs
 					req.Header.Set("X-Internal-Call", "true")
@@ -224,22 +267,23 @@ func registerTools(vm *goja.Runtime) {
 				}}
 
 			// Dump request
-			//by, _ := httputil.DumpRequestOut(req, true)
-			//fmt.Print(string(by))
-
+			if trace != "" {
+				fmt.Print("\033[31m")
+				myDumpRequest(req)
+			}
 			resp, err := client.Do(req)
 			if err != nil {
 				fmt.Println("REST request error :", err)
 				vm.Set("Resp_Status", http.StatusInternalServerError)
 				return ""
 			}
-
 			// Dump response
-			//by, _ = httputil.DumpResponse(resp, false)
-			//fmt.Print(string(by))
+			if trace != "" {
+				myDumpResponse(resp)
+			}
+			defer resp.Body.Close()
 
 			// Recup des données ( json, xml, text ...)
-			defer resp.Body.Close()
 			data, _ := io.ReadAll(resp.Body)
 
 			// Passer en retour au js

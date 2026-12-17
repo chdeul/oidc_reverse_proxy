@@ -1,6 +1,7 @@
 package rproxy
 
 import (
+	"context"
 	"fmt"
 	"main/auth"
 	"main/tools"
@@ -113,7 +114,12 @@ func Init() {
 		// Trace des requetes eventuelle
 		if tools.Cfg.Proxy.Trace {
 			proxy.ModifyResponse = func(resp *http.Response) error {
-				fmt.Println(" --> ", resp.StatusCode)
+				r := resp.Request
+				q := r.URL.RawQuery
+				if len(q) > 24 {
+					q = q[:24] + "..."
+				}
+				fmt.Println(r.Host, " ", r.Method, " ", r.URL.Path, " ", q, " --> ", resp.StatusCode)
 				return nil
 			}
 		}
@@ -157,20 +163,8 @@ func Init() {
 // Trouve la bonne route
 func serveProxy(w http.ResponseWriter, r *http.Request) {
 
-	// Trace des requetes eventuelle
-	statusCode := 0
-	if tools.Cfg.Proxy.Trace {
-		ip := getSourceIP(r)
-		fmt.Print(ip, " ", r.Host, " ", r.Method, " ", r.URL.Path, " ", r.URL.RawQuery)
-		defer func() {
-			if statusCode > 0 {
-				fmt.Println(" --> ", statusCode)
-			}
-		}()
-	}
-
 	// Filtrage sur ip,user,auth, traitements spéciaux
-	status, ret := filtreLocation(r)
+	r, status, ret := filtreLocation(r)
 
 	// Cas normal, passe au backend
 	if status == http.StatusOK {
@@ -179,14 +173,12 @@ func serveProxy(w http.ResponseWriter, r *http.Request) {
 		i := filtreBackend(r.Host, r.URL.Path)
 		if i < 0 {
 			// Pas trouvé
-			statusCode = http.StatusNotFound
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
 		proxy := proxies[i]
 		if proxy == nil {
 			// Pas trouvé
-			statusCode = http.StatusNotFound
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
@@ -221,11 +213,9 @@ func serveProxy(w http.ResponseWriter, r *http.Request) {
 			r.URL.RawQuery = q.Encode()
 			r.URL.Path = tools.Cfg.Openidc.LoginPath
 			auth.ClientLogin(w, r)
-			statusCode = http.StatusFound // déjà tracé ?
 
 		} else {
 			// Non autorisé
-			statusCode = http.StatusForbidden
 			w.WriteHeader(http.StatusForbidden)
 		}
 		return
@@ -235,10 +225,8 @@ func serveProxy(w http.ResponseWriter, r *http.Request) {
 
 		// Custom http status code
 		if ret.Code > 0 {
-			statusCode = ret.Code
 			w.WriteHeader(ret.Code)
 		} else if len(ret.Data) == 0 {
-			statusCode = http.StatusOK
 			w.WriteHeader(http.StatusOK)
 		}
 		// Custom response data
@@ -271,7 +259,6 @@ func serveProxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Non conforme aux filtres : status d'erreur
-	statusCode = status
 	w.WriteHeader(status)
 }
 
@@ -298,7 +285,18 @@ func filtreBackend(host, upath string) int {
 	return -1
 }
 
-func filtreLocation(r *http.Request) (int, *ReturnJs) {
+// Config de trace pour cette Location
+type traceKey struct{}
+
+func locTrace(r *http.Request) string {
+	trace, ok := r.Context().Value(traceKey{}).(string)
+	if !ok {
+		return ""
+	}
+	return trace
+}
+
+func filtreLocation(r *http.Request) (*http.Request, int, *ReturnJs) {
 
 	// Ip source (si besoin)
 	ip := ""
@@ -315,6 +313,18 @@ func filtreLocation(r *http.Request) (int, *ReturnJs) {
 		// Si Matche
 		if strings.HasPrefix(path, loc.Path) {
 
+			if loc.Trace != "" {
+
+				// Dump request
+				if strings.Contains(loc.Trace, "Dump") {
+					myDumpRequest(r)
+				}
+
+				// Trace cette requete
+				ctx := context.WithValue(r.Context(), traceKey{}, loc.Trace)
+				r = r.WithContext(ctx)
+			}
+
 			// Contrainte authentifié
 			if loc.Auth {
 
@@ -327,7 +337,7 @@ func filtreLocation(r *http.Request) (int, *ReturnJs) {
 					r.Header.Del(tools.Cfg.Proxy.UserHeader)
 
 					// Demande une redirection vers sso
-					return http.StatusNonAuthoritativeInfo, nil
+					return r, http.StatusNonAuthoritativeInfo, nil
 				}
 				// Transmet au backend l'utilisateur logué X-Forwarded-User
 				r.Header.Set(tools.Cfg.Proxy.UserHeader, user)
@@ -340,7 +350,7 @@ func filtreLocation(r *http.Request) (int, *ReturnJs) {
 
 					// Utilisateur non autorisé ?
 					if !slices.Contains(lu, user) {
-						return http.StatusForbidden, nil
+						return r, http.StatusForbidden, nil
 					}
 				}
 			}
@@ -364,7 +374,7 @@ func filtreLocation(r *http.Request) (int, *ReturnJs) {
 				}
 				// Ip Non autorisée ?
 				if !found {
-					return http.StatusForbidden, nil
+					return r, http.StatusForbidden, nil
 				}
 			}
 			// Javascript to execute ( uniquement si pas déjà en cours )
@@ -377,22 +387,32 @@ func filtreLocation(r *http.Request) (int, *ReturnJs) {
 				// On error : do not retry
 				if len(loc.Content) == 0 {
 					loc.ExecJs = ""
-					return http.StatusNotFound, nil
+					return r, http.StatusNotFound, nil
 				}
-				if tools.Cfg.Proxy.Trace {
-					fmt.Println(" ==> ", loc.ExecJs)
+				if loc.Trace != "" {
+					fmt.Print("\033[31m")
+					fmt.Print(r.Host, " ", r.Method, " ", r.URL.Path, " ", r.URL.RawQuery)
 				}
 				// ***** Execute Js file *******
 				ret := executeJs(loc.Content, r)
-				if tools.Cfg.Proxy.Trace {
-					fmt.Print(" == ", r.Method, " ", r.URL.Path, " ", r.URL.RawQuery)
+
+				if loc.Trace != "" {
+					if ret != nil && ret.Code > 0 {
+						fmt.Println(" => data", len(ret.Data), "cookie",
+							strings.Count(ret.Cookie, "=")+1,
+							"set-c", len(ret.Setc), "headers",
+							len(ret.Seth), " --> ", ret.Code)
+					} else {
+						fmt.Println(" =>", r.Host, " ", r.Method, " ", r.URL.Path, " ", r.URL.RawQuery)
+						// fmt.Println("\033[0m")
+					}
 				}
 				if ret != nil && ret.Code > 0 {
 					// Return custom reponse
-					return http.StatusAlreadyReported, ret
+					return r, http.StatusAlreadyReported, ret
 				}
 				// Appel normal r, otionnellement patchée par js
-				return http.StatusOK, ret
+				return r, http.StatusOK, ret
 
 				// Place holder file to return
 			} else if loc.PhFile != "" {
@@ -404,23 +424,23 @@ func filtreLocation(r *http.Request) (int, *ReturnJs) {
 				// On error : do not retry
 				if len(loc.Content) == 0 {
 					loc.PhFile = ""
-					return http.StatusNotFound, nil
+					return r, http.StatusNotFound, nil
 				}
 				// Ne transmet pas au backend, retourne content
 				ret := ReturnJs{Code: http.StatusOK, Data: loc.Content}
-				return http.StatusAlreadyReported, &ret
+				return r, http.StatusAlreadyReported, &ret
 
 				// Placeholder direct content to return
 			} else if len(loc.Content) > 0 {
 
 				// Ne transmet pas au backend, retourne content
 				ret := ReturnJs{Code: http.StatusOK, Data: loc.Content}
-				return http.StatusAlreadyReported, &ret
+				return r, http.StatusAlreadyReported, &ret
 			}
 		}
 	}
 	// Contraintes passées
-	return http.StatusOK, nil
+	return r, http.StatusOK, nil
 }
 
 // Charge un fichier
@@ -451,4 +471,27 @@ func getAuthUser(r *http.Request) string {
 // En cas d'erreur
 func errorHandler(w http.ResponseWriter, r *http.Request, err error) {
 	http.Error(w, err.Error(), http.StatusBadGateway)
+}
+
+func myDumpRequest(r *http.Request) {
+	fmt.Printf("\n")
+	fmt.Printf("Méthode : %s\n", r.Method)
+	fmt.Printf("URL     : %s\n", r.URL.String())
+	fmt.Printf("URI     : %s\n", r.RequestURI)
+	fmt.Printf("Proto   : %s\n", r.Proto)
+	fmt.Printf("Host    : %s\n", r.Host)
+	fmt.Printf("Remote  : %s\n", r.RemoteAddr)
+	fmt.Printf("NbBytes : %d\n", r.ContentLength)
+	fmt.Printf("Headers :\n")
+	r.Header.Write(os.Stdout)
+	fmt.Printf("\n")
+}
+
+func myDumpResponse(r *http.Response) {
+	fmt.Printf("\n")
+	fmt.Printf("=> Status : %d\n", r.StatusCode)
+	fmt.Printf("NbBytes   : %d\n", r.ContentLength)
+	fmt.Printf("Headers   :\n")
+	r.Header.Write(os.Stdout)
+	fmt.Printf("\n")
 }

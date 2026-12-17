@@ -64,7 +64,7 @@ These javacript string variables are available at start of javasript jsexec file
 - Authorization
 - Cookie
 - Content_Type    
-- Body
+- Body           Only if content type of data is json or form-data
 
 ## Added functions
 
@@ -91,6 +91,8 @@ data = httpCall( method, url, token, body, headers )
 > Note : for url, you can use a frontend url, or backend url. In case of frontend url associated with jsexec file, called by httpCall, the javascript will be ignored : a normal proxified http call if done (No javacript nesting).
 
 > Note: redirections are followed on httpCall.  TODO: option no_redirection
+
+> Note : __Status__ variable get the return http status code of last httpCall
 
 #### ldapCall
 

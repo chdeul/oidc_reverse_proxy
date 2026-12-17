@@ -49,6 +49,7 @@ type Config struct {
 		Content []byte
 		ExecJs  string
 		PhFile  string
+		Trace   string
 	}
 }
 
