@@ -152,7 +152,7 @@ locations:
   #  content : "SGVsbG8sIFdvcmxkIQ=="  # Hello, world ! en base64
   #  phfile : "./resources/logo.png" 
   #  execjs : "./custom/auth.js"
-  #  trace : "on"  # ou "dump"  sur cette location seule 
+  #  trace : "true"  # "false"  ou "dump"  sur cette location seule 
   ##  note, the 3 last parameters are exclusive each others
 ```
 

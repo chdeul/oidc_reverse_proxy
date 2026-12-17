@@ -190,7 +190,7 @@ func registerTools(vm *goja.Runtime, trace string) {
 
 	// Set function to allow fmt log from js
 	vm.Set("println", func(args ...interface{}) {
-		if trace != "" {
+		if trace != "" && trace != "false" {
 			fmt.Println(args...)
 		}
 	})
@@ -267,7 +267,7 @@ func registerTools(vm *goja.Runtime, trace string) {
 				}}
 
 			// Dump request
-			if trace != "" {
+			if trace == "dump" {
 				fmt.Print("\033[31m")
 				myDumpRequest(req)
 			}
@@ -278,7 +278,7 @@ func registerTools(vm *goja.Runtime, trace string) {
 				return ""
 			}
 			// Dump response
-			if trace != "" {
+			if trace == "dump" {
 				myDumpResponse(resp)
 			}
 			defer resp.Body.Close()

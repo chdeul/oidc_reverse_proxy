@@ -111,13 +111,13 @@ func Init() {
 		// Erreur retransmission and trace
 		proxy.ErrorHandler = errorHandler
 
-		// Trace des requetes eventuelle
+		// Trace globale des requetes eventuelle
 		if tools.Cfg.Proxy.Trace {
 			proxy.ModifyResponse = func(resp *http.Response) error {
 				r := resp.Request
 				q := r.URL.RawQuery
-				if len(q) > 24 {
-					q = q[:24] + "..."
+				if len(q) > 32 {
+					q = q[:32] + "..."
 				}
 				fmt.Println(r.Host, " ", r.Method, " ", r.URL.Path, " ", q, " --> ", resp.StatusCode)
 				return nil
@@ -313,13 +313,12 @@ func filtreLocation(r *http.Request) (*http.Request, int, *ReturnJs) {
 		// Si Matche
 		if strings.HasPrefix(path, loc.Path) {
 
-			if loc.Trace != "" {
+			if loc.Trace != "" && loc.Trace != "false" {
 
 				// Dump request
-				if strings.Contains(loc.Trace, "Dump") {
+				if loc.Trace == "dump" {
 					myDumpRequest(r)
 				}
-
 				// Trace cette requete
 				ctx := context.WithValue(r.Context(), traceKey{}, loc.Trace)
 				r = r.WithContext(ctx)
@@ -389,14 +388,14 @@ func filtreLocation(r *http.Request) (*http.Request, int, *ReturnJs) {
 					loc.ExecJs = ""
 					return r, http.StatusNotFound, nil
 				}
-				if loc.Trace != "" {
+				if loc.Trace != "" && loc.Trace != "false" {
 					fmt.Print("\033[31m")
 					fmt.Print(r.Host, " ", r.Method, " ", r.URL.Path, " ", r.URL.RawQuery)
 				}
 				// ***** Execute Js file *******
 				ret := executeJs(loc.Content, r)
 
-				if loc.Trace != "" {
+				if loc.Trace != "" && loc.Trace != "false" {
 					if ret != nil && ret.Code > 0 {
 						fmt.Println(" => data", len(ret.Data), "cookie",
 							strings.Count(ret.Cookie, "=")+1,
