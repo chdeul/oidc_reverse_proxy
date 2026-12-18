@@ -21,19 +21,19 @@ COPY proxy.yml /app/proxy.yml
 # zzzzz:/app/resources \
 
 # Possible ENV variables
-# USED_URL         client url to access front proxy
-# RESOURCES_PATH   context path to access local ressources
-# TRACE            TRUE : logging trace, FALSE or not
-# CERT_FILE        server https proxy certificates
-# AGE_COOKIE       session or age in seconds (43200=12h)
-# USER_HEADER      name of http Header of logged username
+# RP_PROXY_USEDURL         client url to access front proxy
+# RP_PROXY_RESOURCESPATH   context path to access local ressources
+# RP_PROXY_TRACE           TRUE : logging trace, FALSE or not
+# RP_PROXY_CERTFILE        server https proxy certificates
+# RP_PROXY_AGECOOKIE       session or age in seconds (43200=12h)
+# RP_PROXY_USERHEADER      name of http Header of logged username
 #
-# OIDC_ISSUER      oidc provider configuration
-# OIDC_IDENT
-# OIDC_SECRET
-# OIDC_AUTH_METHOD
-# OIDC_UID_FIELD
-# OIDC_ROOT_CA
+# RP_OIDC_ISSUER    oidc provider configuration
+# RP_OIDC_IDENT
+# RP_OIDC_SECRET
+# RP_OIDC_AUTHMETHOD
+# RP_OIDC_UIDFIELD
+# RP_OIDC_ROOTCA
 
 # RUN chmod u+x /app/proxy.bin
 
