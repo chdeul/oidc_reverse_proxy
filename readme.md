@@ -158,21 +158,10 @@ locations:
 
 # Env Variables
 
-These environment variables may be set to overwrite the corresponding config-file values :
+All parameters of config file can be overiden by env variable like :
 
-- USED_URL   &nbsp; &nbsp; &nbsp;    client url to access front proxy
--	RESOURCES_PATH   &nbsp; &nbsp; &nbsp;   context path to access local ressources
--	TRACE   &nbsp; &nbsp; &nbsp;  TRUE : logging trace, FALSE or not
--	CERT_FILE   &nbsp; &nbsp; &nbsp;   server https proxy certificate
-- AGE_COOKIE  &nbsp; &nbsp; &nbsp;  session or age in seconds (43200=12h)
-- USER_HEADER   &nbsp; &nbsp; &nbsp;  name of http Header of logged username
--	ROOT_CA     &nbsp; &nbsp; &nbsp;  trusted root certificates file
-
--	OIDC_ISSUER   &nbsp; &nbsp; &nbsp;   oidc provider configuration
--	OIDC_IDENT
--	OIDC_SECRET
--	OIDC_AUTH_METHOD
--	OIDC_UID_FIELD
+RP_XXX_YYY_ZZZ,  &nbsp;  example : RP_USER_HEADER = X-Forwarded-User
+RP_XXX_#_EE   &nbsp; &nbsp; for #th element of a list   
 
 # Customisation
 
@@ -234,6 +223,7 @@ locations:
   - path : "/openproject/login"
     auth: true
     execjs : "./custom/op_autologin.js"
+    trace : "dump"   # to debug : "true" (simple) or "dump" (details) or "false" 
 ```
 
 File __op_autologin.js__ :
@@ -253,6 +243,8 @@ function jsexec()
         const pos = page.indexOf('<input type="hidden" name="authenticity_token" value="');
         const fin = page.indexOf('"',pos+54)
         const reqid = page.substring(pos+54,fin);
+
+        // println ( "token=", token )
 
         // Create formdata to automate authentication 
         const fdata = "authenticity_token=" + reqid + "&username=" + Remote_User + "&password=" + password

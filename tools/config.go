@@ -3,6 +3,9 @@ package tools
 import (
 	"fmt"
 	"os"
+	"reflect"
+	"strconv"
+	"strings"
 
 	"go.yaml.in/yaml/v4"
 )
@@ -65,7 +68,8 @@ func LoadProxyConfig(dir string) error {
 		return err
 	}
 	// Preference to env variables
-	loadEnvironment()
+	loadEnvVars(&Cfg)
+
 	return err
 }
 
@@ -84,54 +88,107 @@ func LoadAnyConfig(filepath string, ptr any) error {
 	return err
 }
 
-func loadEnvironment() {
+// Surchare la config avec des var d'env éventuelles
+func loadEnvVars(cfg *Config) {
+	walkObjEnv(reflect.ValueOf(cfg).Elem(), "RP")
+}
 
-	v := os.Getenv("USED_URL")
-	if v != "" {
-		Cfg.Proxy.UsedUrl = v
+// Traite un objet structure
+func walkObjEnv(v reflect.Value, prefix string) {
+
+	// comence par une structure
+	if v.Kind() != reflect.Struct {
+		fmt.Println("Wrong cfg object")
+		return
 	}
-	v = os.Getenv("RESOURCES_PATH")
-	if v != "" {
-		Cfg.Proxy.ResourcesPath = v
+	t := v.Type()
+
+	// Pour chaque champ
+	for i := range v.NumField() {
+
+		field := t.Field(i)
+		value := v.Field(i)
+
+		// Ignorer les champs non exportés
+		if !value.CanSet() {
+			fmt.Println("Wrong cfg on ", field.Name)
+			continue
+		}
+		// nom de champ Prefixé
+		name := strings.ToUpper(field.Name)
+		if prefix != "" {
+			name = prefix + "_" + name
+		}
+		// Chacun
+		walkEltEnv(value, name)
 	}
-	v = os.Getenv("TRACE")
-	if v != "" {
-		Cfg.Proxy.Trace = (v == "TRUE")
+}
+
+// Traite une valeur
+func walkEltEnv(value reflect.Value, name string) {
+
+	switch value.Kind() {
+
+	// sous structure
+	case reflect.Struct:
+		walkObjEnv(value, name)
+
+	// liste, ou map
+	case reflect.Slice, reflect.Array:
+		for i := 0; i < value.Len(); i++ {
+			walkEltEnv(value.Index(i), fmt.Sprintf("%s_%d", name, i))
+		}
+	// Valeur simple
+	default:
+		// fmt.Println(name)
+		// Cherche si cette var d'env existe
+		if ve, ok := os.LookupEnv(name); ok {
+			// Range sa valeur dans la config
+			if err := setScalar(value, ve); err != nil {
+				fmt.Printf("Env cfg error on  %s: %v\n", name, err)
+			}
+		}
 	}
-	v = os.Getenv("CERT_FILE")
-	if v != "" {
-		Cfg.Proxy.CertFile = v
+}
+
+// Convertit une string d'env vers le type Go du champ.
+func setScalar(v reflect.Value, s string) error {
+
+	switch v.Kind() {
+
+	case reflect.String:
+		v.SetString(s)
+
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		n, err := strconv.ParseInt(s, 10, v.Type().Bits())
+		if err != nil {
+			return err
+		}
+		v.SetInt(n)
+
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		n, err := strconv.ParseUint(s, 10, v.Type().Bits())
+		if err != nil {
+			return err
+		}
+		v.SetUint(n)
+
+	case reflect.Float32, reflect.Float64:
+		f, err := strconv.ParseFloat(s, v.Type().Bits())
+		if err != nil {
+			return err
+		}
+		v.SetFloat(f)
+
+	case reflect.Bool:
+		b, err := strconv.ParseBool(s)
+		if err != nil {
+			return err
+		}
+		v.SetBool(b)
+
+	default:
+		return fmt.Errorf("Type non supporté: %s", v.Kind())
 	}
-	v = os.Getenv("AGE_COOKIE")
-	if v != "" {
-		Cfg.Proxy.AgeCookie = v
-	}
-	v = os.Getenv("USER_HEADER")
-	if v != "" {
-		Cfg.Proxy.UserHeader = v
-	}
-	v = os.Getenv("ROOT_CA")
-	if v != "" {
-		Cfg.Proxy.RootCA = v
-	}
-	v = os.Getenv("OIDC_ISSUER")
-	if v != "" {
-		Cfg.Openidc.Issuer = v
-	}
-	v = os.Getenv("OIDC_IDENT")
-	if v != "" {
-		Cfg.Openidc.Ident = v
-	}
-	v = os.Getenv("OIDC_SECRET")
-	if v != "" {
-		Cfg.Openidc.Secret = v
-	}
-	v = os.Getenv("OIDC_AUTH_METHOD")
-	if v != "" {
-		Cfg.Openidc.AuthMethod = v
-	}
-	v = os.Getenv("OIDC_UID_FIELD")
-	if v != "" {
-		Cfg.Openidc.UidField = v
-	}
+	return nil
 }
