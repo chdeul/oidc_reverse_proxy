@@ -1,8 +1,10 @@
 package rproxy
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"main/auth"
 	"main/tools"
 	"net"
@@ -182,14 +184,35 @@ func serveProxy(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
-		// Transmet les nouveaux cookies éventels
-		if ret != nil && len(ret.Setc) > 0 {
-			r.Header.Set("Cookie", ret.Cookie)
-		}
-		// Transmet les nouveaux set cookies éventels en retour
-		if ret != nil && len(ret.Setc) > 0 {
-			for _, sc := range ret.Setc {
-				w.Header().Add("Set-Cookie", sc)
+		if ret != nil {
+
+			// Transmet les nouveaux cookies éventels
+			if len(ret.Setc) > 0 {
+				r.Header.Set("Cookie", ret.Cookie)
+			}
+
+			// Transmet les nouveaux headers
+			if len(ret.Seth) > 0 {
+				for h, v := range ret.Seth {
+					r.Header.Set(h, v)
+				}
+			}
+			// Transmet les nouvelles data
+			if len(ret.Data) > 0 || r.ContentLength == 0 {
+				r.Body = io.NopCloser(bytes.NewReader(ret.Data))
+				r.ContentLength = int64(len(ret.Data))
+			}
+			// Dump request
+			if locTrace(r) == "dump" {
+				fmt.Println("")
+				fmt.Println("\033[31mREWRITTEN\033[0m")
+				myDumpRequest(r)
+			}
+			// Reponse avec nouveaux set cookies éventels en retour
+			if len(ret.Setc) > 0 {
+				for _, sc := range ret.Setc {
+					w.Header().Add("Set-Cookie", sc)
+				}
 			}
 		}
 		// **** Transmet la requette au back end et recoit la reponse ****
@@ -401,13 +424,6 @@ func filtreLocation(r *http.Request) (*http.Request, int, *ReturnJs) {
 							"set-c", len(ret.Setc), "headers",
 							len(ret.Seth), " --> ", ret.Code, "\033[0m")
 					} else {
-
-						// Dump request
-						if loc.Trace == "dump" {
-							fmt.Println("")
-							fmt.Println("\033[31mREWRITTEN\033[0m")
-							myDumpRequest(r)
-						}
 						fmt.Println(" =>", r.Host, r.Method, r.URL.Path, r.URL.RawQuery)
 						if ret != nil {
 							fmt.Println("\033[31m => data nb:", len(ret.Data), "cookie",

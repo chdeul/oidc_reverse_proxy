@@ -41,9 +41,7 @@ func executeJs(javascript []byte, r *http.Request) (ret *ReturnJs) {
 	defer func() {
 		if r := recover(); r != nil {
 			fmt.Println("Panic execjs récupérée :", r)
-			ret.Code = http.StatusInternalServerError
-			ret.Data = nil
-			ret.Setc = nil
+			ret = nil
 		}
 	}()
 
@@ -135,6 +133,7 @@ func executeJs(javascript []byte, r *http.Request) (ret *ReturnJs) {
 
 	} else if strings.HasPrefix(ty, "int") {
 		ret = &ReturnJs{Code: int(result.ToInteger())}
+
 	} else {
 
 		ret = &ReturnJs{Code: http.StatusInternalServerError}
@@ -155,9 +154,9 @@ func rewriteRequest(r *http.Request, values map[string]string) *ReturnJs {
 	seth := map[string]string{}
 	for param, val := range values {
 
-		// Patchs possibles de requete
 		switch param {
 
+		// Patchs possibles de requete
 		case "Method":
 			r.Method = val
 		case "Host":
@@ -165,8 +164,7 @@ func rewriteRequest(r *http.Request, values map[string]string) *ReturnJs {
 		case "Url":
 			r.URL, _ = url.Parse(val)
 		case "Body":
-			r.Body = io.NopCloser(strings.NewReader(val))
-			r.ContentLength = int64(len(val))
+			data = val
 
 		// Retour direct des données éventuelle
 		case "Code":
@@ -179,7 +177,6 @@ func rewriteRequest(r *http.Request, values map[string]string) *ReturnJs {
 		// Header divers, Content-Type, ...
 		default:
 			seth[param] = val
-			r.Header.Set(param, val)
 		}
 	}
 	return &ReturnJs{Code: code, Data: []byte(data), Setc: setc, Seth: seth}
