@@ -2,6 +2,7 @@ package auth
 
 import (
 	"errors"
+	"fmt"
 	"main/tools"
 	"net/http"
 	"net/url"
@@ -107,11 +108,11 @@ func JwtCreateAndTransmit(w http.ResponseWriter, identifiant string, idOidc stri
 
 	// Durée de session
 	age := tools.Cfg.Proxy.AgeCookie
-	if idOidc != "" {
-		age = tools.Cfg.Proxy.AgeCookie
-	}
 	if age != "session" {
-		cook.MaxAge, _ = strconv.Atoi(tools.Cfg.Proxy.AgeCookie)
+		cook.MaxAge, err = strconv.Atoi(age)
+		if err != nil {
+			fmt.Println("Cfg.Proxy.AgeCookie is not integer")
+		}
 	}
 
 	// Retourne le jeton JWT D'authentification dans un cookie

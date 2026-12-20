@@ -9,7 +9,7 @@ proxy:
   keyfile: "./custom/server.key"
   usedurl: "https://localhost:8443"
   tokensecret: MonPrecieux 
-  agecookie: session  # or age in seconds 43200=12h
+  agecookie: session  # or age in "seconds" 43200=12h
   userheader : X-Forwarded-User
   resourcespath : "/resources/"
   rootca: "./custom/rootCA.pem"
@@ -35,7 +35,7 @@ backends:
   - { path: "/mantis/",           url: "http://localhost:8080/" }
   - { path: "/openproject/",      url: "http://localhost:8080/openproject/" }
   - { path: "/client/",           url: "http://localhost:8088/client/" }
-  - { path: "/oidc/",             url: "http://localhost:8088/oidc/" }
+  - { path: "/oidc/",             url: "http://localhost:8095/oidc/" }
   - { path: "/nexus/",            url: "http://localhost:8081/nexus/" }
   - { path: "/v2/mydocker/",      url: "http://localhost:8092/v2/mydocker/" }
   - { path: "/v2/",               url: "http://localhost:8091/v2/" }
