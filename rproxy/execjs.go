@@ -163,6 +163,7 @@ func rewriteRequest(r *http.Request, values map[string]string) *ReturnJs {
 			r.Host = val
 		case "Url":
 			r.URL, _ = url.Parse(val)
+			r.RequestURI = r.URL.RequestURI()
 		case "Body":
 			data = val
 

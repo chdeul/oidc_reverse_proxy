@@ -198,7 +198,7 @@ func serveProxy(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			// Transmet les nouvelles data
-			if len(ret.Data) > 0 || r.ContentLength == 0 {
+			if len(ret.Data) > 0 || r.ContentLength > 0 {
 				r.Body = io.NopCloser(bytes.NewReader(ret.Data))
 				r.ContentLength = int64(len(ret.Data))
 			}
