@@ -1,6 +1,6 @@
-# How to use reverse proxy "jsexec" field
+# How to use reverse proxy "execjs" field
 
-The __jsexec__ field in config file can be used to do specific treatment or task, on some input request, by calling javascript into proxy server (not on browser).
+The __execjs__ field in config file can be used to do specific treatment or task, on some input request, by calling javascript into proxy server (not on browser).
 
 Examples : 
 * Doing a specific and complex filtering ( not only simple ip or user )
@@ -11,7 +11,7 @@ Examples :
 
 This offer a lot of facilities, and customisations, with no rebuild of proxy binary, no experience of GO proxy source code.
 
-> Warning: the call of javascript may slow a little the request/response : do jsexec treatment only on few  specific requests, even if the cost of calling js is low compare to http call cost.
+> Warning: the call of javascript may slow a little the request/response : do execjs treatment only on few  specific requests, even if the cost of calling js is low compare to http call cost.
 
 # Principle
 
@@ -25,7 +25,7 @@ sequenceDiagram
     participant Backend
 
     Client->>Reverse-Proxy: GET /frontend/tool/login
-    Reverse-Proxy-->>Javascript: jsexec call
+    Reverse-Proxy-->>Javascript: execjs call
     Javascript-->>Backend :  httpCall to get info
     Backend-->>Javascript : data with info   
     Javascript--)Javascript : extract info
@@ -38,7 +38,7 @@ sequenceDiagram
 
 # Features
 
-The clasic format of jsexec file is :
+The clasic format of execjs file is :
 
 ```
 function execjs() {
@@ -53,7 +53,7 @@ This example do nothing : the input request will be transmitted to backend as in
 
 ## Input variables
 
-These javacript string variables are available at start of javasript jsexec file. They contain the request main parameters and headers.
+These javacript string variables are available at start of javasript execjs file. They contain the request main parameters and headers.
 
 - Remote_User
 - Remote_IP
@@ -70,7 +70,7 @@ These javacript string variables are available at start of javasript jsexec file
 
 Into javascript, you can call standard js functions, offer by goja js runtime. But you have not acces to http fetch, etc.
 
-To do request from jsexec, we have added these functions :
+To do request from execjs, we have added these functions :
 
 - httpCall   do a http request
 - ldapCall   do a ldap search call
@@ -82,13 +82,13 @@ To do request from jsexec, we have added these functions :
 data = httpCall( method, url, token, body, headers )
 ```
 
-> __Cookies management__ : Cookies are transmitted to each http request automatically. __Cookie__ variable may be updated after httpCall. Note that __Set_Cookies__ variable contains the all changes of cookie from start of jsexec file. The set cookie wil be return back to browser at end of jsexec file.  You have nothing to do.   To create your own cookie : see Outputs.
+> __Cookies management__ : Cookies are transmitted to each http request automatically. __Cookie__ variable may be updated after httpCall. Note that __Set_Cookies__ variable contains the all changes of cookie from start of execjs file. The set cookie wil be return back to browser at end of execjs file.  You have nothing to do.   To create your own cookie : see Outputs.
 
 - method, url (required) : string,  with query string if needed 
 - token, body (optional) : string
 - headers (optional) : map[string] of string , example : { "Content-Type": "application/xml", "REMOTE_USER": "Me" }
 
-> Note : for url, you can use a frontend url, or backend url. In case of frontend url associated with jsexec file, called by httpCall, the javascript will be ignored : a normal proxified http call if done (No javacript nesting).
+> Note : for url, you can use a frontend url, or backend url. In case of frontend url associated with execjs file, called by httpCall, the javascript will be ignored : a normal proxified http call if done (No javacript nesting).
 
 > Note: redirections are followed on httpCall.  TODO: option no_redirection
 

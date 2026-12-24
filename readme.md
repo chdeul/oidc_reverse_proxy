@@ -71,7 +71,7 @@ Test with Mantis-BT , Nexus-OSS and Openproject Clients
 * note : on docker, mount volume for custom configuration files
 * note : TODO on docker, some ENV variables
 
-> Custom with Javascript : see the [__How To__](jsexec.md)
+> Custom with Javascript : see the [__How To__](execjs.md)
 
 ## Http Endpoints
 
@@ -152,8 +152,8 @@ locations:
   #  content : "SGVsbG8sIFdvcmxkIQ=="  # Hello, world ! en base64
   #  phfile : "./resources/logo.png" 
   #  execjs : "./custom/auth.js"
-  #  trace : "true"  # "false"  ou "dump"  sur cette location seule 
-  ##  note, the 3 last parameters are exclusive each others
+  #  trace : "true"  # "false"  or "dump"  on this location  
+  ## Note, the 3 parameters (content,phfile,execjs) are exclusive each others
 ```
 
 # Env Variables
@@ -231,7 +231,7 @@ File __op_autologin.js__ :
 const password = "xxxxxxxxxx"  // The all users password in openproject, known only by admin
                                // the true user password is in oidc provider user's directory 
 
-function jsexec()
+function execjs()
 {
    // On Get Openproject Login  ==> get login req id (csrf) + rewrite to Post login, with form-data to authenticate
    if ( Remote_User !== "admin" && Method == "GET" && Backend_URL.endsWith("/login") ) {
@@ -262,7 +262,7 @@ function jsexec()
 }
 
 // Return to golang
-jsexec()
+execjs()
 ```
 
 > __Important__: this .js file is accessed and executed into proxy server, __not__ in client navigator! There is no special problem of security. Simply, the user running the proxy process and linux access rigths of the file must be well adjusted, as all other proxy configuration and resources files.
